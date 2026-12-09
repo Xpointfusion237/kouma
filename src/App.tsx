@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import {
   Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Compass,
   HandHeart, MapPin, Menu, MessageCircle, Radio, ShieldCheck,
