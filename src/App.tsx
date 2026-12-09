@@ -6,6 +6,7 @@ import {
   ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, UserRound, Save, AtSign
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import NeighborhoodAdmin from "./components/NeighborhoodAdmin";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
@@ -43,6 +44,7 @@ export default function App() {
   const [profileUsername, setProfileUsername] = useState("");
   const [profileBio, setProfileBio] = useState("");
   const [profileError, setProfileError] = useState("");
+  const [canManageNeighborhoods, setCanManageNeighborhoods] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowIntro(false), 1800);
@@ -94,6 +96,21 @@ export default function App() {
           setProfileError("");
         }
         setProfileLoading(false);
+      });
+    return () => { active = false; };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!session?.user?.id || !supabase) {
+      setCanManageNeighborhoods(false);
+      return;
+    }
+    let active = true;
+    supabase.from("user_roles").select("role").eq("user_id", session.user.id)
+      .in("role", ["admin", "super_admin"])
+      .then(({ data, error: roleError }) => {
+        if (!active) return;
+        setCanManageNeighborhoods(!roleError && (data || []).length > 0);
       });
     return () => { active = false; };
   }, [session?.user?.id]);
@@ -280,16 +297,18 @@ export default function App() {
           <p className="side-caption">VOTRE ESPACE</p>
           <a className="side-link active" href="#accueil"><Activity size={18} /> Vue d’ensemble</a>
           <a className="side-link" href="#modules"><Compass size={18} /> Découvrir KOUMA</a>
+          {canManageNeighborhoods && <a className="side-link" href="#gestion-quartiers"><MapPin size={18} /> Gestion des quartiers</a>}
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Écosystème en construction</strong><small>Les services seront activés après leurs tests réels.</small></div></div>
         </aside>
         <main className="content" id="accueil">
           <section className="hero">
             <div className="hero-copy"><span className="eyebrow">LA PAROLE QUI CIRCULE</span><h1>Votre ville.<br /><em>Votre réseau.</em></h1><p>KOUMA rapproche les habitants, les professionnels et les initiatives locales. Même lorsque la connexion Internet devient indisponible, notre objectif reste de maintenir le lien.</p><a className="hero-link" href="#modules">Explorer les services <ArrowRight size={17} /></a></div>
-            <div className="hero-visual" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="hero-core"><Radio size={48} /></div><span className="orbit-node node-one" /><span className="orbit-node node-two" /><span className="orbit-node node-three" /><span className="visual-label">MESH READY · ARCHITECTURE EN COURS</span></div>
+            <div className="hero-visual" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="hero-core"><Radio size={48} /></div><span className="orbit-node node-one" /><span className="orbit-node node-two" /><span className="orbit-node node-three" /><span className="visual-label">MESH · FONDATION EN COURS</span></div>
           </section>
           <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les fondations serveur existent pour plusieurs services. Leur interface et leurs tests terrain restent à réaliser.</p></div><span className="section-count">12 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
-          {error && <p className="auth-message error">{error}</p>}
+          {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
+          {error && <p className="auth-message error">{error}</p>
           <footer className="app-footer"><span>KOUMA · La parole qui circule.</span><span>Un projet XpointFusion · Bouaké, Côte d’Ivoire</span></footer>
         </main>
       </div>
