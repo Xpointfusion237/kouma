@@ -308,7 +308,7 @@ export default function App() {
           <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les fondations serveur existent pour plusieurs services. Leur interface et leurs tests terrain restent à réaliser.</p></div><span className="section-count">12 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
-          {error && <p className="auth-message error">{error}</p>
+          {error && <p className="auth-message error">{error}</p>}
           <footer className="app-footer"><span>KOUMA · La parole qui circule.</span><span>Un projet XpointFusion · Bouaké, Côte d’Ivoire</span></footer>
         </main>
       </div>
