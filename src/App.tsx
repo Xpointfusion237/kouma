@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import {
   Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Compass,
   HandHeart, MapPin, Menu, MessageCircle, Radio, ShieldCheck,
-  ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, UserRound
+  ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, UserRound, Save, AtSign
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
@@ -36,6 +36,13 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [profile, setProfile] = useState<any>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [profileUsername, setProfileUsername] = useState("");
+  const [profileBio, setProfileBio] = useState("");
+  const [profileError, setProfileError] = useState("");
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowIntro(false), 1800);
@@ -63,6 +70,63 @@ export default function App() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!session?.user?.id || !supabase) {
+      setProfile(null);
+      return;
+    }
+    let active = true;
+    setProfileLoading(true);
+    supabase.from("profiles")
+      .select("id, username, display_name, bio, city")
+      .eq("id", session.user.id)
+      .maybeSingle()
+      .then(({ data, error: profileLoadError }) => {
+        if (!active) return;
+        if (profileLoadError) {
+          setProfileError("Impossible de charger votre profil. Actualisez la page pour réessayer.");
+        } else {
+          setProfile(data);
+          setProfileName(data?.display_name || "");
+          setProfileUsername(data?.username || "");
+          setProfileBio(data?.bio || "");
+          setProfileError("");
+        }
+        setProfileLoading(false);
+      });
+    return () => { active = false; };
+  }, [session?.user?.id]);
+
+  async function handleProfileSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !session?.user?.id || profileSaving) return;
+    const username = profileUsername.trim().toLowerCase();
+    const name = profileName.trim();
+    if (!/^[a-z0-9_.]{3,30}$/.test(username)) {
+      setProfileError("L'identifiant doit contenir 3 à 30 caractères : lettres, chiffres, point ou tiret bas.");
+      return;
+    }
+    if (name.length < 1 || name.length > 80 || profileBio.length > 500) {
+      setProfileError("Vérifiez le nom affiché (1 à 80 caractères) et la présentation (500 caractères maximum).");
+      return;
+    }
+    setProfileSaving(true);
+    setProfileError("");
+    const { data, error: saveError } = await supabase.from("profiles")
+      .update({ username, display_name: name, bio: profileBio.trim(), updated_at: new Date().toISOString() })
+      .eq("id", session.user.id)
+      .select("id, username, display_name, bio, city")
+      .single();
+    if (saveError) {
+      setProfileError(saveError.code === "23505"
+        ? "Cet identifiant est déjà utilisé. Choisissez-en un autre."
+        : "Enregistrement impossible pour le moment. Réessayez.");
+    } else {
+      setProfile(data);
+    }
+    setProfileSaving(false);
+  }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,6 +227,42 @@ export default function App() {
           <p className="auth-footnote">Votre compte est personnel. Ne partagez jamais votre mot de passe.</p>
         </section>
         <footer className="auth-footer">KOUMA · Bouaké, Côte d’Ivoire · XpointFusion.org</footer>
+      </main>
+    );
+  }
+
+  if (session && profileLoading) {
+    return <main className="profile-screen"><section className="profile-card"><div className="profile-loading" /><h1>Chargement de votre profil</h1><p>Vérification de vos informations de compte…</p></section></main>;
+  }
+
+  if (session && profileError && !profile) {
+    return <main className="profile-screen"><section className="profile-card"><span className="eyebrow">COMPTE KOUMA</span><h1>Profil indisponible</h1><p>{profileError}</p><button className="auth-submit" onClick={() => window.location.reload()}>Réessayer</button></section></main>;
+  }
+
+  if (session && profile && !profile.username) {
+    return (
+      <main className="profile-screen">
+        <section className="profile-card">
+          <span className="eyebrow">VOTRE IDENTITÉ KOUMA</span>
+          <h1>Complétez votre profil</h1>
+          <p>Choisissez votre nom public et votre identifiant. Ces informations permettront aux autres membres de vous reconnaître.</p>
+          <form className="profile-form" onSubmit={handleProfileSave}>
+            <label>Nom affiché
+              <input value={profileName} onChange={e => setProfileName(e.target.value)} minLength={1} maxLength={80} required />
+            </label>
+            <label>Identifiant public
+              <span className="profile-username"><AtSign size={17} /><input value={profileUsername} onChange={e => setProfileUsername(e.target.value.replace(/[^a-zA-Z0-9_.]/g, "").slice(0, 30))} placeholder="exemple.nom" minLength={3} maxLength={30} required /></span>
+              <small>3 à 30 caractères : lettres, chiffres, point ou tiret bas. L'identifiant doit être unique.</small>
+            </label>
+            <label>Présentation <span className="profile-optional">Facultatif</span>
+              <textarea value={profileBio} onChange={e => setProfileBio(e.target.value.slice(0, 500))} rows={4} maxLength={500} placeholder="Quelques mots sur vous…" />
+              <small>{profileBio.length}/500 caractères</small>
+            </label>
+            {profileError && <p className="auth-message error" role="alert">{profileError}</p>}
+            <button className="auth-submit" type="submit" disabled={profileSaving}>{profileSaving ? "Enregistrement…" : "Enregistrer mon profil"} <Save size={17} /></button>
+          </form>
+          <p className="auth-footnote">Vous pourrez compléter les autres informations de votre profil plus tard.</p>
+        </section>
       </main>
     );
   }
