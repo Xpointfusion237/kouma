@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { Archive, CheckCircle2, ExternalLink, MapPin, Plus, RefreshCw, Save } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -85,7 +86,7 @@ export default function NeighborhoodAdmin({ userId }: { userId: string }) {
     setEditingId(null);
   }
 
-  async function saveProposal(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProposal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || saving) return;
     const name = draft.name.trim();
@@ -160,6 +161,40 @@ export default function NeighborhoodAdmin({ userId }: { userId: string }) {
 
   return (
     <section className="neighborhood-admin" id="gestion-quartiers">
+
+      <style>{`
+        .neighborhood-admin{margin-top:38px;padding:24px;border:1px solid #dfe5ec;border-radius:14px;background:#fff;color:#172033}
+        .neighborhood-admin-head,.neighborhood-list-head,.neighborhood-item-title,.neighborhood-form-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+        .neighborhood-admin-head h2{margin:7px 0;font:800 23px Manrope,sans-serif}
+        .neighborhood-admin-head p{max-width:720px;margin:0;color:#687386;font-size:12px;line-height:1.6}
+        .neighborhood-refresh,.neighborhood-secondary,.neighborhood-item-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 11px;border:1px solid #dce2ea;border-radius:7px;background:#fff;color:#344256;font-size:11px;font-weight:700;cursor:pointer}
+        .neighborhood-refresh:disabled,.neighborhood-item-actions button:disabled{opacity:.5;cursor:wait}
+        .neighborhood-form{margin-top:20px;padding:18px;border:1px solid #e5e9ef;border-radius:10px;background:#fafbfd}
+        .neighborhood-form-title strong,.neighborhood-form-title span{display:block}.neighborhood-form-title strong{font-size:13px}.neighborhood-form-title span{margin-top:4px;color:#778398;font-size:11px}
+        .neighborhood-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+        .neighborhood-fields label{display:grid;gap:6px;color:#344256;font-size:11px;font-weight:700}
+        .neighborhood-fields .wide{grid-column:1/-1}
+        .neighborhood-fields input,.neighborhood-fields textarea{width:100%;min-width:0;padding:10px;border:1px solid #dce2ea;border-radius:7px;background:#fff;color:#172033;font:400 12px 'DM Sans',sans-serif;outline:0}
+        .neighborhood-fields input:focus,.neighborhood-fields textarea:focus{border-color:#1a4d8f;box-shadow:0 0 0 3px rgba(26,77,143,.08)}
+        .neighborhood-form-actions{justify-content:flex-start;margin-top:14px}
+        .neighborhood-primary{display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border:0;border-radius:7px;background:#1a4d8f;color:#fff;font-size:11px;font-weight:700;cursor:pointer}
+        .neighborhood-primary:disabled{opacity:.55;cursor:wait}
+        .neighborhood-list-head{margin:22px 0 10px;font-size:12px}.neighborhood-list-head span{color:#778398;font-size:10px}
+        .neighborhood-list{display:grid;gap:9px}
+        .neighborhood-item{display:flex;justify-content:space-between;gap:16px;padding:14px;border:1px solid #e5e9ef;border-radius:9px}
+        .neighborhood-item-main{min-width:0}.neighborhood-item-title{justify-content:flex-start;flex-wrap:wrap}.neighborhood-item-title strong{font-size:13px}
+        .neighborhood-item-main p{margin:7px 0;color:#687386;font-size:11px;line-height:1.5}
+        .neighborhood-item-main small{display:block;margin-top:5px;color:#7b8798;font-size:10px}
+        .neighborhood-item-main a{display:inline-flex;align-items:center;gap:5px;margin-top:7px;color:#1a4d8f;font-size:10px;font-weight:700}
+        .neighborhood-status{padding:4px 7px;border-radius:20px;background:#f1f3f6;color:#667286;font-size:9px;font-weight:700}
+        .neighborhood-status.verified{background:#eaf6ef;color:#17633c}.neighborhood-status.archived{background:#f1f1f1;color:#747b85}
+        .neighborhood-item-actions{display:flex;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;gap:6px;flex:0 0 auto}
+        .neighborhood-item-actions .verify{border-color:#cce6d6;color:#17633c;background:#f1faf4}.neighborhood-item-actions .archive{color:#8a4b20}
+        .neighborhood-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 14px;border:1px dashed #d7dee7;border-radius:9px;color:#778398;text-align:center;font-size:11px}
+        .neighborhood-empty strong{color:#344256;font-size:12px}.neighborhood-feedback{padding:10px 12px;border-radius:7px;font-size:11px;line-height:1.5}.neighborhood-feedback.error{color:#9b2626;background:#fff0f0}.neighborhood-feedback.success{color:#17633c;background:#edf8f1}
+        .neighborhood-caution{margin:14px 0 0;color:#7b8798;font-size:10px;line-height:1.6}
+        @media(max-width:650px){.neighborhood-admin{padding:15px}.neighborhood-admin-head{align-items:flex-start;flex-direction:column}.neighborhood-fields{grid-template-columns:1fr}.neighborhood-fields .wide{grid-column:auto}.neighborhood-item{flex-direction:column}.neighborhood-item-actions{justify-content:flex-start}.neighborhood-refresh{align-self:flex-end}}
+      `}</style>
       <div className="neighborhood-admin-head">
         <div>
           <span className="eyebrow">ADMINISTRATION · BOUAKÉ</span>
