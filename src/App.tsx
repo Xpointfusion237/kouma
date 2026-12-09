@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import NeighborhoodAdmin from "./components/NeighborhoodAdmin";
+import NeighborhoodPreference from "./components/NeighborhoodPreference";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
@@ -81,7 +82,7 @@ export default function App() {
     let active = true;
     setProfileLoading(true);
     supabase.from("profiles")
-      .select("id, username, display_name, bio, city")
+      .select("id, username, display_name, bio, city, neighborhood_id")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(({ data, error: profileLoadError }) => {
@@ -133,7 +134,7 @@ export default function App() {
     const { data, error: saveError } = await supabase.from("profiles")
       .update({ username, display_name: name, bio: profileBio.trim(), updated_at: new Date().toISOString() })
       .eq("id", session.user.id)
-      .select("id, username, display_name, bio, city")
+      .select("id, username, display_name, bio, city, neighborhood_id")
       .single();
     if (saveError) {
       setProfileError(saveError.code === "23505"
@@ -305,6 +306,7 @@ export default function App() {
             <div className="hero-copy"><span className="eyebrow">LA PAROLE QUI CIRCULE</span><h1>Votre ville.<br /><em>Votre réseau.</em></h1><p>KOUMA rapproche les habitants, les professionnels et les initiatives locales. Même lorsque la connexion Internet devient indisponible, notre objectif reste de maintenir le lien.</p><a className="hero-link" href="#modules">Explorer les services <ArrowRight size={17} /></a></div>
             <div className="hero-visual" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="hero-core"><Radio size={48} /></div><span className="orbit-node node-one" /><span className="orbit-node node-two" /><span className="orbit-node node-three" /><span className="visual-label">MESH · FONDATION EN COURS</span></div>
           </section>
+          <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
           <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les fondations serveur existent pour plusieurs services. Leur interface et leurs tests terrain restent à réaliser.</p></div><span className="section-count">12 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
