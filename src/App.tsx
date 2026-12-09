@@ -297,7 +297,7 @@ export default function App() {
           <p className="side-caption">VOTRE ESPACE</p>
           <a className="side-link active" href="#accueil"><Activity size={18} /> Vue d’ensemble</a>
           <a className="side-link" href="#modules"><Compass size={18} /> Découvrir KOUMA</a>
-          {canManageNeighborhoods && <a className="side-link" href="#gestion-quartiers"><MapPin size={18} /> Gestion des quartiers</a>}
+          {canManageNeighborhoods && <a className="side-link" href="#gestion-quartiers" title="Accès réservé aux administrateurs"><MapPin size={18} /> Gestion des quartiers</a>}
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Écosystème en construction</strong><small>Les services seront activés après leurs tests réels.</small></div></div>
         </aside>
         <main className="content" id="accueil">
