@@ -17,6 +17,6 @@ jobs:
         with:
           node-version: 22
       - name: Installer les dépendances
-        run: npm ci
+        run: npm install
       - name: Vérifier TypeScript et compiler
         run: npm run build
