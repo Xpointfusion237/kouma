@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Archive, CheckCircle2, ExternalLink, MapPin, Plus, RefreshCw, Save } from "lucide-react";
+import { Archive, CheckCircle2, ExternalLink, MapPin, RefreshCw, Save } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Neighborhood = {
