@@ -11,6 +11,7 @@ import NeighborhoodPreference from "./components/NeighborhoodPreference";
 import ServiceHub from "./components/ServiceHub";
 import NeighborhoodMarket from "./components/NeighborhoodMarket";
 import CommunityAlerts from "./components/CommunityAlerts";
+import CommunityMobility from "./components/CommunityMobility";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
@@ -18,7 +19,7 @@ const modules = [
   { name: "Services de proximité", description: "Trouver un professionnel ou proposer son savoir-faire", icon: Wrench, status: "Version initiale disponible" },
   { name: "Entraide", description: "Demandes et propositions d'aide non monétaire", icon: HandHeart, status: "Fondation prête" },
   { name: "Alertes communautaires", description: "Signaler un danger, un accident ou une route bloquée", icon: Bell, status: "Version initiale disponible" },
-  { name: "Mobilité", description: "Partager l'état des routes et les disponibilités de transport", icon: Compass, status: "Fondation prête" },
+  { name: "Mobilité", description: "Partager l'état des routes et les disponibilités de transport", icon: Compass, status: "Version initiale disponible" },
   { name: "Marché de quartier", description: "Commerces, produits et prix locaux", icon: ShoppingBag, status: "Version initiale disponible" },
   { name: "Opportunités", description: "Emplois, stages, formations et missions", icon: BriefcaseBusiness, status: "Fondation prête" },
   { name: "Savoirs pratiques", description: "Guides, tutoriels et réponses utiles", icon: BookOpen, status: "Fondation prête" },
@@ -313,6 +314,7 @@ export default function App() {
           <ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
+          <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les fondations serveur existent pour plusieurs services. Leur interface et leurs tests terrain restent à réaliser.</p></div><span className="section-count">12 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
