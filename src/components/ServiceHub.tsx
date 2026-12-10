@@ -190,6 +190,10 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
             <label style={labelStyle}>Description de vos services
               <textarea required minLength={10} maxLength={1500} rows={3} value={providerDescription} onChange={event => setProviderDescription(event.target.value)} placeholder="Décrivez les travaux ou services que vous réalisez…" style={{ ...fieldStyle, resize: "vertical" }} />
             </label>
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, color: "#344054", fontSize: 12, lineHeight: 1.5 }}><input type="checkbox" checked={providerPublicLocation} onChange={event => { setProviderPublicLocation(event.target.checked); if (!event.target.checked) { setProviderGps(null); setProviderGpsMessage(""); } }} /> J’autorise l’affichage public de la position GPS de mon lieu professionnel, après validation.</label>
+            <button type="button" onClick={captureProviderGps} disabled={!providerPublicLocation || saving} style={{ ...primaryStyle, background: "#eef3f8", color: "#1a4d8f", border: "1px solid #d7dee8", opacity: !providerPublicLocation ? .55 : 1 }}><MapPin size={15} /> Enregistrer la position professionnelle</button>
+            {providerGpsMessage && <small role="status" style={mutedStyle}>{providerGpsMessage}</small>}
+            {providerGps && <small style={{ ...mutedStyle, color: "#17633c" }}>Position prête : {providerGps.latitude.toFixed(5)}, {providerGps.longitude.toFixed(5)}</small>}
             <label style={labelStyle}>Années d'expérience <span style={{ fontWeight: 400, color: "#8791a0" }}>Facultatif</span>
               <input type="number" min={0} max={70} value={experience} onChange={event => setExperience(event.target.value)} placeholder="Ex. 4" style={fieldStyle} />
             </label>
