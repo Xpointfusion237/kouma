@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertTriangle, Route, ExternalLink } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Neighborhood = { id: string; name: string };
-type Place = { id: string; title: string; detail: string; area: string; kind: "shop" | "service" | "alert" | "mobility"; createdAt?: string };
+type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; kind: "shop" | "service" | "alert" | "mobility"; createdAt?: string };
 type Props = { neighborhoodId: string | null };
 
 const kinds = [
@@ -14,8 +15,8 @@ const kinds = [
   { id: "mobility", label: "Mobilité", icon: Route }
 ] as const;
 
-const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18 };
-const button: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 39, padding: "8px 12px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
+const panel: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18 };
+const button: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 39, padding: "8px 12px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
 const muted: React.CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.55 };
 
 export default function AroundYou({ neighborhoodId }: Props) {
@@ -43,10 +44,10 @@ export default function AroundYou({ neighborhoodId }: Props) {
     }
     const names = new Map((areas.data || []).map((n: any) => [n.id, n.name]));
     const mapped: Place[] = [
-      ...(shops.data || []).map((x: any) => ({ id: x.id, title: x.name, detail: x.description || "Commerce de quartier vérifié", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", kind: "shop" as const })),
-      ...(providers.data || []).map((x: any) => ({ id: x.id, title: x.display_title, detail: x.description || "Prestataire vérifié", area: names.get(x.neighborhood_id) || "Bouaké", kind: "service" as const })),
-      ...(alerts.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Alerte communautaire active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", kind: "alert" as const, createdAt: x.created_at })),
-      ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", kind: "mobility" as const, createdAt: x.created_at }))
+      ...(shops.data || []).map((x: any) => ({ id: x.id, title: x.name, detail: x.description || "Commerce de quartier vérifié", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "shop" as const })),
+      ...(providers.data || []).map((x: any) => ({ id: x.id, title: x.display_title, detail: x.description || "Prestataire vérifié", area: names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "service" as const })),
+      ...(alerts.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Alerte communautaire active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "alert" as const, createdAt: x.created_at })),
+      ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "mobility" as const, createdAt: x.created_at }))
     ];
     setPlaces(mapped);
     setNeighborhoods(areas.data || []);
@@ -56,7 +57,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
   useEffect(() => { void load(); }, [load]);
 
   const visible = useMemo(() => places.filter(p => filter === "all" || p.kind === filter)
-    .filter(p => !neighborhoodId || !p.area || true), [places, filter, neighborhoodId]);
+    .filter(p => !neighborhoodId || !p.neighborhoodId || p.neighborhoodId === neighborhoodId), [places, filter, neighborhoodId]);
 
   function locate() {
     setGpsMessage("");
