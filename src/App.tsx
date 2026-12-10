@@ -12,6 +12,7 @@ import ServiceHub from "./components/ServiceHub";
 import NeighborhoodMarket from "./components/NeighborhoodMarket";
 import CommunityAlerts from "./components/CommunityAlerts";
 import CommunityMobility from "./components/CommunityMobility";
+import AroundYou from "./components/AroundYou";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
@@ -25,7 +26,7 @@ const modules = [
   { name: "Savoirs pratiques", description: "Guides, tutoriels et réponses utiles", icon: BookOpen, status: "Fondation prête" },
   { name: "Communauté", description: "Un espace local pour les habitants et initiatives", icon: Users, status: "En préparation" },
   { name: "Confiance & sécurité", description: "Signalements, modération et vérification", icon: ShieldCheck, status: "Fondation prête" },
-  { name: "Autour de vous", description: "Découvrir les ressources proches sur une carte", icon: MapPin, status: "En préparation" }
+  { name: "Autour de vous", description: "Découvrir les ressources proches sur une carte", icon: MapPin, status: "Version initiale disponible" }
 ];
 
 type AuthMode = "login" | "signup" | "reset";
@@ -302,6 +303,7 @@ export default function App() {
           <p className="side-caption">VOTRE ESPACE</p>
           <a className="side-link active" href="#accueil"><Activity size={18} /> Vue d’ensemble</a>
           <a className="side-link" href="#modules"><Compass size={18} /> Découvrir KOUMA</a>
+          <a className="side-link" href="#autour-de-vous"><MapPin size={18} /> Autour de vous</a>
           {canManageNeighborhoods && <a className="side-link" href="#gestion-quartiers" title="Accès réservé aux administrateurs"><MapPin size={18} /> Gestion des quartiers</a>}
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Écosystème en construction</strong><small>Les services seront activés après leurs tests réels.</small></div></div>
         </aside>
@@ -315,6 +317,7 @@ export default function App() {
           <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
+          <AroundYou neighborhoodId={profile.neighborhood_id || null} />
           <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les fondations serveur existent pour plusieurs services. Leur interface et leurs tests terrain restent à réaliser.</p></div><span className="section-count">12 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
