@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { CheckCircle2, Clock3, MapPin, Plus, RefreshCw, Send, ShieldCheck, Wrench } from "lucide-react";
+import { CheckCircle2, MapPin, Plus, RefreshCw, Send, ShieldCheck, Wrench } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Category = { id: string; name: string; slug: string };
