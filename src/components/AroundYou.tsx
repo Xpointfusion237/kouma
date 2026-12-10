@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertTriangle, Route, ExternalLink } from "lucide-react";
+import { supabase } from "../lib/supabase";
+
+type Neighborhood = { id: string; name: string };
+type Place = { id: string; title: string; detail: string; area: string; kind: "shop" | "service" | "alert" | "mobility"; createdAt?: string };
+type Props = { neighborhoodId: string | null };
+
+const kinds = [
+  { id: "all", label: "Tout", icon: Compass },
+  { id: "shop", label: "Commerces", icon: Store },
+  { id: "service", label: "Services", icon: Wrench },
+  { id: "alert", label: "Alertes", icon: AlertTriangle },
+  { id: "mobility", label: "Mobilité", icon: Route }
+] as const;
+
+const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18 };
+const button: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 39, padding: "8px 12px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
+const muted: React.CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.55 };
+
+export default function AroundYou({ neighborhoodId }: Props) {
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
+  const [filter, setFilter] = useState<(typeof kinds)[number]["id"]>("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null);
+  const [gpsMessage, setGpsMessage] = useState("");
+
+  const load = useCallback(async () => {
+    if (!supabase) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
+    setLoading(true);
+    setError("");
+    const [shops, providers, alerts, mobility, areas] = await Promise.all([
+      supabase.from("market_shops").select("id,name,description,neighborhood_id,location_label").eq("verification_status", "verified").eq("shop_status", "active").limit(100),
+      supabase.from("service_providers").select("id,display_title,description,neighborhood_id,city").eq("verification_status", "verified").limit(100),
+      supabase.from("community_alerts").select("id,title,description,neighborhood_id,location_label,created_at").in("status", ["open", "being_handled"]).gt("expires_at", new Date().toISOString()).limit(100),
+      supabase.from("mobility_reports").select("id,title,description,neighborhood_id,location_label,created_at").in("status", ["open", "confirmed"]).gt("expires_at", new Date().toISOString()).limit(100),
+      supabase.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name")
+    ]);
+    if (shops.error || providers.error || alerts.error || mobility.error || areas.error) {
+      setError("Certaines ressources ne sont pas accessibles. Vérifiez les droits de lecture Supabase.");
+    }
+    const names = new Map((areas.data || []).map((n: any) => [n.id, n.name]));
+    const mapped: Place[] = [
+      ...(shops.data || []).map((x: any) => ({ id: x.id, title: x.name, detail: x.description || "Commerce de quartier vérifié", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", kind: "shop" as const })),
+      ...(providers.data || []).map((x: any) => ({ id: x.id, title: x.display_title, detail: x.description || "Prestataire vérifié", area: names.get(x.neighborhood_id) || "Bouaké", kind: "service" as const })),
+      ...(alerts.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Alerte communautaire active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", kind: "alert" as const, createdAt: x.created_at })),
+      ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", kind: "mobility" as const, createdAt: x.created_at }))
+    ];
+    setPlaces(mapped);
+    setNeighborhoods(areas.data || []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const visible = useMemo(() => places.filter(p => filter === "all" || p.kind === filter)
+    .filter(p => !neighborhoodId || !p.area || true), [places, filter, neighborhoodId]);
+
+  function locate() {
+    setGpsMessage("");
+    if (!navigator.geolocation) { setGpsMessage("La géolocalisation n'est pas disponible sur cet appareil."); return; }
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setGps({ lat: position.coords.latitude, lon: position.coords.longitude });
+        setGpsMessage("Position obtenue. Elle reste uniquement dans cette session et n'est pas publiée.");
+      },
+      error => setGpsMessage(error.code === 1 ? "Autorisation refusée. Activez la localisation dans votre navigateur si vous souhaitez l'utiliser." : "Position indisponible. Vérifiez le GPS et réessayez."),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  }
+
+  const center = gps || { lat: 7.6900, lon: -5.0300 };
+  const delta = gps ? 0.018 : 0.10;
+  const bbox = [center.lon - delta, center.lat - delta, center.lon + delta, center.lat + delta].join("%2C");
+  const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${gps ? `&marker=${center.lat}%2C${center.lon}` : ""}`;
+  const mapLink = gps ? `https://www.openstreetmap.org/?mlat=${center.lat}&mlon=${center.lon}#map=15/${center.lat}/${center.lon}` : "https://www.openstreetmap.org/#map=13/7.69/-5.03";
+
+  return (
+    <section id="autour-de-vous" style={{ ...panel, margin: "22px 0", scrollMarginTop: 90 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <span style={{ color: "#d97706", fontSize: 11, fontWeight: 800, letterSpacing: 1.2 }}>DÉCOUVERTE GÉOGRAPHIQUE</span>
+          <h2 style={{ color: "#172033", fontSize: 24, margin: "6px 0" }}>Autour de vous</h2>
+          <p style={{ ...muted, margin: 0 }}>Explorez les ressources communautaires disponibles à Bouaké.</p>
+        </div>
+        <button style={button} onClick={() => void load()} disabled={loading}><RefreshCw size={16} /> Actualiser</button>
+      </div>
+
+      <div style={{ display: "flex", gap: 9, flexWrap: "wrap", margin: "16px 0" }}>
+        <button style={{ ...button, background: gps ? "#e8f1fb" : "#1a4d8f", color: gps ? "#1a4d8f" : "#fff", borderColor: "#1a4d8f" }} onClick={locate}><Navigation size={16} /> {gps ? "Actualiser ma position" : "Me localiser"}</button>
+        <a href={mapLink} target="_blank" rel="noreferrer" style={{ ...button, textDecoration: "none" }}>Ouvrir la carte <ExternalLink size={15} /></a>
+      </div>
+      {gpsMessage && <p role="status" style={{ ...muted, margin: "0 0 12px" }}>{gpsMessage}</p>}
+
+      <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid #dbe3ed", background: "#eef2f6" }}>
+        <iframe title="Carte OpenStreetMap de Bouaké" src={mapUrl} loading="lazy" style={{ display: "block", width: "100%", height: 330, border: 0 }} />
+      </div>
+      <p style={{ ...muted, margin: "7px 0 0" }}>Carte © OpenStreetMap contributors. {gps ? "Le repère indique votre position sur la carte." : "Vue générale de Bouaké ; aucun emplacement individuel n'est inventé."}</p>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 7, margin: "18px 0 12px" }}>
+        {kinds.map(item => {
+          const Icon = item.icon;
+          const active = filter === item.id;
+          return <button key={item.id} onClick={() => setFilter(item.id)} style={{ ...button, background: active ? "#1a4d8f" : "#fff", color: active ? "#fff" : "#334155", borderColor: active ? "#1a4d8f" : "#d5deea" }}><Icon size={15} />{item.label}</button>;
+        })}
+      </div>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+        <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{places.length} ressource(s) disponible(s)</span>
+        <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{neighborhoods.length} quartier(s) vérifié(s)</span>
+      </div>
+
+      {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
+      {loading ? <p style={muted}>Chargement des ressources…</p> : visible.length === 0 ? (
+        <div style={{ padding: 16, borderRadius: 9, background: "#f8fafc", border: "1px dashed #cbd5e1" }}>
+          <strong style={{ color: "#172033", fontSize: 14 }}>Aucune ressource publiée dans cette catégorie pour le moment.</strong>
+          <p style={{ ...muted, margin: "5px 0 0" }}>Les commerces et prestataires apparaîtront après vérification. Les signalements expirés sont masqués.</p>
+        </div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 10 }}>
+          {visible.map(place => {
+            const Icon = kinds.find(k => k.id === place.kind)?.icon || Activity;
+            return <article key={place.kind + place.id} style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 13 }}>
+              <div style={{ display: "flex", gap: 9, alignItems: "center" }}><span style={{ width: 34, height: 34, display: "grid", placeItems: "center", background: "#edf3fa", color: "#1a4d8f", borderRadius: 9 }}><Icon size={17} /></span><strong style={{ color: "#172033", fontSize: 14 }}>{place.title}</strong></div>
+              <p style={{ ...muted, margin: "9px 0 4px" }}>{place.detail}</p>
+              <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={13} />{place.area}</small>
+            </article>;
+          })}
+        </div>
+      )}
+      <div style={{ marginTop: 16, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+        <strong style={{ fontSize: 13, color: "#172033" }}>Quartiers de Bouaké</strong>
+        <p style={{ ...muted, margin: "4px 0 9px" }}>Seuls les quartiers validés sont proposés. Les limites officielles ne sont pas encore disponibles sur la carte.</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {neighborhoods.slice(0, 30).map(n => <a key={n.id} href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(n.name + ", Bouaké, Côte d'Ivoire")}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#1a4d8f", textDecoration: "none", background: "#f1f5f9", borderRadius: 20, padding: "5px 9px" }}>{n.name}</a>)}
+        </div>
+      </div>
+    </section>
+  );
+}
