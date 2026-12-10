@@ -4,7 +4,7 @@ import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertT
 import { supabase } from "../lib/supabase";
 
 type Neighborhood = { id: string; name: string };
-type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; kind: "shop" | "service" | "alert" | "mobility"; createdAt?: string };
+type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; kind: "shop" | "service" | "alert" | "mobility"; createdAt?: string; latitude?: number | null; longitude?: number | null };
 type Props = { neighborhoodId: string | null };
 
 const kinds = [
@@ -33,8 +33,8 @@ export default function AroundYou({ neighborhoodId }: Props) {
     setLoading(true);
     setError("");
     const [shops, providers, alerts, mobility, areas] = await Promise.all([
-      supabase.from("market_shops").select("id,name,description,neighborhood_id,location_label").eq("verification_status", "verified").eq("shop_status", "active").limit(100),
-      supabase.from("service_providers").select("id,display_title,description,neighborhood_id,city").eq("verification_status", "verified").limit(100),
+      supabase.from("market_shops").select("id,name,description,neighborhood_id,location_label,public_latitude,public_longitude").eq("verification_status", "verified").eq("shop_status", "active").limit(100),
+      supabase.from("service_providers").select("id,display_title,description,neighborhood_id,city,public_latitude,public_longitude").eq("verification_status", "verified").limit(100),
       supabase.from("community_alerts").select("id,title,description,neighborhood_id,location_label,created_at").in("status", ["open", "being_handled"]).gt("expires_at", new Date().toISOString()).limit(100),
       supabase.from("mobility_reports").select("id,title,description,neighborhood_id,location_label,created_at").in("status", ["open", "confirmed"]).gt("expires_at", new Date().toISOString()).limit(100),
       supabase.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name")
@@ -44,8 +44,8 @@ export default function AroundYou({ neighborhoodId }: Props) {
     }
     const names = new Map((areas.data || []).map((n: any) => [n.id, n.name]));
     const mapped: Place[] = [
-      ...(shops.data || []).map((x: any) => ({ id: x.id, title: x.name, detail: x.description || "Commerce de quartier vérifié", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "shop" as const })),
-      ...(providers.data || []).map((x: any) => ({ id: x.id, title: x.display_title, detail: x.description || "Prestataire vérifié", area: names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "service" as const })),
+      ...(shops.data || []).map((x: any) => ({ id: x.id, title: x.name, detail: x.description || "Commerce de quartier vérifié", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "shop" as const, latitude: x.public_latitude, longitude: x.public_longitude })),
+      ...(providers.data || []).map((x: any) => ({ id: x.id, title: x.display_title, detail: x.description || "Prestataire vérifié", area: names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "service" as const, latitude: x.public_latitude, longitude: x.public_longitude })),
       ...(alerts.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Alerte communautaire active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "alert" as const, createdAt: x.created_at })),
       ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "mobility" as const, createdAt: x.created_at }))
     ];
@@ -77,6 +77,9 @@ export default function AroundYou({ neighborhoodId }: Props) {
   const bbox = [center.lon - delta, center.lat - delta, center.lon + delta, center.lat + delta].join("%2C");
   const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${gps ? `&marker=${center.lat}%2C${center.lon}` : ""}`;
   const mapLink = gps ? `https://www.openstreetmap.org/?mlat=${center.lat}&mlon=${center.lon}#map=15/${center.lat}/${center.lon}` : "https://www.openstreetmap.org/#map=13/7.69/-5.03";
+  const routeLink = (place: Place) => gps && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
+    ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${encodeURIComponent(`${gps.lat},${gps.lon};${place.latitude},${place.longitude}`)}`
+    : null;
 
   return (
     <section id="autour-de-vous" style={{ ...panel, margin: "22px 0", scrollMarginTop: 90 }}>
@@ -94,6 +97,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
         <a href={mapLink} target="_blank" rel="noreferrer" style={{ ...button, textDecoration: "none" }}>Ouvrir la carte <ExternalLink size={15} /></a>
       </div>
       {gpsMessage && <p role="status" style={{ ...muted, margin: "0 0 12px" }}>{gpsMessage}</p>}
+      {gps && <p style={{ ...muted, margin: "0 0 12px" }}>Pour calculer un trajet, votre position sera transmise à OpenStreetMap uniquement lorsque vous ouvrirez un itinéraire. KOUMA ne l’enregistre pas.</p>}
 
       <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid #dbe3ed", background: "#eef2f6" }}>
         <iframe title="Carte OpenStreetMap de Bouaké" src={mapUrl} loading="lazy" style={{ display: "block", width: "100%", height: 330, border: 0 }} />
@@ -127,6 +131,8 @@ export default function AroundYou({ neighborhoodId }: Props) {
               <div style={{ display: "flex", gap: 9, alignItems: "center" }}><span style={{ width: 34, height: 34, display: "grid", placeItems: "center", background: "#edf3fa", color: "#1a4d8f", borderRadius: 9 }}><Icon size={17} /></span><strong style={{ color: "#172033", fontSize: 14 }}>{place.title}</strong></div>
               <p style={{ ...muted, margin: "9px 0 4px" }}>{place.detail}</p>
               <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={13} />{place.area}</small>
+              {routeLink(place) && <a href={routeLink(place)!} target="_blank" rel="noreferrer" style={{ ...button, marginTop: 10, minHeight: 36, textDecoration: "none" }}><Route size={15} /> Calculer l’itinéraire</a>}
+              {gps && !routeLink(place) && (place.kind === "shop" || place.kind === "service") && <p style={{ ...muted, margin: "8px 0 0" }}>Position publique du lieu non renseignée.</p>}
             </article>;
           })}
         </div>
