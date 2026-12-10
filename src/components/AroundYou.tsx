@@ -17,7 +17,7 @@ const kinds = [
 
 const panel: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18 };
 const button: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 39, padding: "8px 12px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
-const muted: React.CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.55 };
+const muted: CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.55 };
 
 export default function AroundYou({ neighborhoodId }: Props) {
   const [places, setPlaces] = useState<Place[]>([]);
