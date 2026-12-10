@@ -38,6 +38,9 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
   const [providerTitle, setProviderTitle] = useState("");
   const [providerDescription, setProviderDescription] = useState("");
   const [experience, setExperience] = useState("");
+  const [providerPublicLocation, setProviderPublicLocation] = useState(false);
+  const [providerGps, setProviderGps] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [providerGpsMessage, setProviderGpsMessage] = useState("");
   const [requestCategory, setRequestCategory] = useState("");
   const [requestTitle, setRequestTitle] = useState("");
   const [requestDescription, setRequestDescription] = useState("");
@@ -74,6 +77,17 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
   const categoryName = (id: string) => categories.find(item => item.id === id)?.name || "Catégorie";
   const providerForRequest = (request: ServiceRequest) => ownProviders.find(item => item.category_id === request.category_id && item.verification_status === "verified");
 
+  function captureProviderGps() {
+    setProviderGpsMessage("");
+    if (!providerPublicLocation) { setProviderGpsMessage("Cochez d’abord l’autorisation d’affichage public."); return; }
+    if (!navigator.geolocation) { setProviderGpsMessage("La géolocalisation n’est pas disponible sur cet appareil."); return; }
+    navigator.geolocation.getCurrentPosition(
+      position => { setProviderGps({ latitude: position.coords.latitude, longitude: position.coords.longitude }); setProviderGpsMessage("Coordonnées obtenues. Elles seront visibles publiquement après validation de votre fiche."); },
+      error => setProviderGpsMessage(error.code === 1 ? "Autorisation GPS refusée par le navigateur." : "Position indisponible. Réessayez ou vérifiez le GPS."),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  }
+
   async function createProvider(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || saving) return;
@@ -81,12 +95,14 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
     const { error: insertError } = await supabase.from("service_providers").insert({
       user_id: userId, category_id: providerCategory, display_title: providerTitle.trim(),
       description: providerDescription.trim(), city: "Bouaké", neighborhood_id: neighborhoodId,
-      experience_years: experience === "" ? null : Number(experience)
+      experience_years: experience === "" ? null : Number(experience),
+      public_latitude: providerPublicLocation ? providerGps?.latitude ?? null : null,
+      public_longitude: providerPublicLocation ? providerGps?.longitude ?? null : null
     });
     if (insertError) setError(insertError.code === "23505" ? "Cette fiche existe déjà." : "Impossible d'envoyer votre demande de référencement. Vérifiez les champs.");
     else {
       setNotice("Votre fiche professionnelle a été envoyée. Elle reste non visible publiquement jusqu'à sa validation.");
-      setProviderTitle(""); setProviderDescription(""); setExperience("");
+      setProviderTitle(""); setProviderDescription(""); setExperience(""); setProviderPublicLocation(false); setProviderGps(null); setProviderGpsMessage("");
       await loadData();
     }
     setSaving(false);
