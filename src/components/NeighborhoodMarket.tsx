@@ -29,6 +29,9 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
   const [shopDescription, setShopDescription] = useState("");
   const [shopCategory, setShopCategory] = useState("");
   const [shopLocation, setShopLocation] = useState("");
+  const [shopPublicLocation, setShopPublicLocation] = useState(false);
+  const [shopGps, setShopGps] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [shopGpsMessage, setShopGpsMessage] = useState("");
   const [productShop, setProductShop] = useState("");
   const [productCategory, setProductCategory] = useState("");
   const [productName, setProductName] = useState("");
@@ -77,16 +80,30 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
       (!q || p.name.toLocaleLowerCase("fr").includes(q) || p.description.toLocaleLowerCase("fr").includes(q) || shopNameFor(p.shop_id).toLocaleLowerCase("fr").includes(q));
   }), [products, verifiedShops, shops, userId, categoryFilter, search]);
 
+  function captureShopGps() {
+    setShopGpsMessage("");
+    if (!shopPublicLocation) { setShopGpsMessage("Cochez d’abord l’autorisation d’affichage public."); return; }
+    if (!navigator.geolocation) { setShopGpsMessage("La géolocalisation n’est pas disponible sur cet appareil."); return; }
+    navigator.geolocation.getCurrentPosition(
+      position => { setShopGps({ latitude: position.coords.latitude, longitude: position.coords.longitude }); setShopGpsMessage("Coordonnées obtenues. Elles seront visibles publiquement après validation de la boutique."); },
+      error => setShopGpsMessage(error.code === 1 ? "Autorisation GPS refusée par le navigateur." : "Position indisponible. Réessayez à l’extérieur ou vérifiez le GPS."),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  }
+
   async function createShop(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (!supabase || saving) return;
     setSaving(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("market_shops").insert({
       owner_id: userId, name: shopName.trim(), description: shopDescription.trim(),
       category_id: shopCategory || null, city: "Bouaké", neighborhood_id: neighborhoodId,
-      location_label: shopLocation.trim() || null, verification_status: "pending"
+      location_label: shopLocation.trim() || null,
+      public_latitude: shopPublicLocation ? shopGps?.latitude ?? null : null,
+      public_longitude: shopPublicLocation ? shopGps?.longitude ?? null : null,
+      verification_status: "pending"
     });
     if (insertError) setError("Impossible d'enregistrer la boutique. Vérifiez les champs et réessayez.");
-    else { setNotice("Votre demande de création de boutique est enregistrée. Elle sera visible après vérification."); setShopName(""); setShopDescription(""); setShopCategory(""); setShopLocation(""); await loadData(); }
+    else { setNotice("Votre demande de création de boutique est enregistrée. Elle sera visible après vérification."); setShopName(""); setShopDescription(""); setShopCategory(""); setShopLocation(""); setShopPublicLocation(false); setShopGps(null); setShopGpsMessage(""); await loadData(); }
     setSaving(false);
   }
 
@@ -176,6 +193,10 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
             <label style={label}>Catégorie principale<select value={shopCategory} onChange={e => setShopCategory(e.target.value)} style={field}><option value="">Choisir (facultatif)</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
             <label style={label}>Présentation<textarea rows={3} maxLength={1200} value={shopDescription} onChange={e => setShopDescription(e.target.value)} style={{ ...field, resize: "vertical" }} placeholder="Décrivez les produits ou services proposés…" /></label>
             <label style={label}>Quartier ou repère public<input maxLength={160} value={shopLocation} onChange={e => setShopLocation(e.target.value)} style={field} placeholder="Ex. près du marché…" /></label>
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12, color: "#344054", lineHeight: 1.5 }}><input type="checkbox" checked={shopPublicLocation} onChange={e => { setShopPublicLocation(e.target.checked); if (!e.target.checked) { setShopGps(null); setShopGpsMessage(""); } }} /> J’autorise l’affichage public de la position GPS de mon commerce, après validation.</label>
+            <button type="button" onClick={captureShopGps} disabled={!shopPublicLocation || saving} style={{ ...primary, background: "#eef3f8", color: "#1a4d8f", border: "1px solid #d7dee8", opacity: !shopPublicLocation ? .55 : 1 }}><MapPin size={15} /> Enregistrer la position du commerce</button>
+            {shopGpsMessage && <small role="status" style={muted}>{shopGpsMessage}</small>}
+            {shopGps && <small style={{ ...muted, color: "#17633c" }}>Position prête : {shopGps.latitude.toFixed(5)}, {shopGps.longitude.toFixed(5)}</small>}
             <button type="submit" disabled={saving} style={{ ...primary, opacity: saving ? .6 : 1 }}><Store size={15} /> Soumettre ma boutique</button>
           </form>
           {ownShops.length > 0 && <div style={{ marginTop: 15, borderTop: "1px solid #edf0f4", paddingTop: 12 }}><strong style={{ fontSize: 12 }}>Mes commerces</strong>{ownShops.map(s => <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "9px 0", borderBottom: "1px solid #f0f2f5", fontSize: 12 }}><span>{s.name}<small style={{ display: "block", color: "#8791a0" }}>{s.city}</small></span><span style={{ color: s.verification_status === "verified" ? "#17633c" : "#8a5a12", whiteSpace: "nowrap" }}>{s.verification_status === "verified" ? "Vérifié" : s.verification_status === "suspended" ? "Suspendu" : "En attente"}</span></div>)}</div>}
