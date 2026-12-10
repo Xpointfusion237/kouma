@@ -97,7 +97,7 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
     const price = Number(productPrice);
     if (!Number.isSafeInteger(price) || price < 0 || price > 1000000000) { setError("Saisissez un prix entier valide en FCFA."); return; }
     setSaving(true); setError(""); setNotice("");
-    const { error: insertError } = await supabase.from("market_products").insert({
+    const { data, error: insertError } = await supabase.from("market_products").insert({
       shop_id: shop.id, category_id: productCategory || null, name: productName.trim(),
       description: productDescription.trim(), price_xof: price, condition: productCondition,
       publication_status: "draft"
