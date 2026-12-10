@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 
 type Category = { id: string; name: string; slug: string };
 type Shop = { id: string; owner_id: string; name: string; description: string; category_id: string | null; city: string; neighborhood_id: string | null; location_label: string | null; verification_status: string; shop_status: string };
-type Product = { id: string; shop_id: string; category_id: string | null; name: string; description: string; price_xof: number; stock_status: string; quantity: number | null; condition: string; publication_status: string; created_at: string };
+type Product = { id: string; shop_id: string; category_id: string | null; name: string; description: string; price_xof: number; stock_status: string; quantity: number | null; condition: string; publication_status: string; image_paths: string[]; created_at: string };
 type Inquiry = { id: string; product_id: string; buyer_id: string; message: string; status: string; created_at: string };
 
 const card: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18 };
@@ -35,6 +35,8 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
   const [productDescription, setProductDescription] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [productCondition, setProductCondition] = useState("new");
+  const [productImages, setProductImages] = useState<File[]>([]);
+  const [signedImages, setSignedImages] = useState<Record<string, string>>({});
   const [contactProduct, setContactProduct] = useState<Product | null>(null);
   const [contactMessage, setContactMessage] = useState("");
 
@@ -44,12 +46,19 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
     const [c, s, p, i] = await Promise.all([
       supabase.from("market_categories").select("id,name,slug").eq("is_active", true).order("sort_order"),
       supabase.from("market_shops").select("id,owner_id,name,description,category_id,city,neighborhood_id,location_label,verification_status,shop_status").order("created_at", { ascending: false }),
-      supabase.from("market_products").select("id,shop_id,category_id,name,description,price_xof,stock_status,quantity,condition,publication_status,created_at").order("created_at", { ascending: false }),
+      supabase.from("market_products").select("id,shop_id,category_id,name,description,price_xof,stock_status,quantity,condition,publication_status,image_paths,created_at").order("created_at", { ascending: false }),
       supabase.from("market_inquiries").select("id,product_id,buyer_id,message,status,created_at").order("created_at", { ascending: false })
     ]);
     const firstError = c.error || s.error || p.error || i.error;
     if (firstError) setError("Certaines données du marché n'ont pas pu être chargées. Vérifiez les autorisations.");
     setCategories(c.data || []); setShops(s.data || []); setProducts(p.data || []); setInquiries(i.data || []);
+    const paths = [...new Set((p.data || []).flatMap(item => item.image_paths || []))];
+    if (paths.length) {
+      const { data: signed } = await supabase.storage.from("kouma-market").createSignedUrls(paths, 3600);
+      const nextImages: Record<string, string> = {};
+      (signed || []).forEach(item => { if (item.path && item.signedUrl) nextImages[item.path] = item.signedUrl; });
+      setSignedImages(nextImages);
+    } else setSignedImages({});
     setLoading(false);
   }, []);
 
@@ -92,9 +101,27 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
       shop_id: shop.id, category_id: productCategory || null, name: productName.trim(),
       description: productDescription.trim(), price_xof: price, condition: productCondition,
       publication_status: "draft"
-    });
-    if (insertError) setError("Le produit n'a pas été enregistré. Vérifiez les champs.");
-    else { setNotice("Produit enregistré comme brouillon. La modération doit le publier."); setProductName(""); setProductDescription(""); setProductPrice(""); await loadData(); }
+    }).select("id").single();
+    if (insertError || !data) setError("Le produit n'a pas été enregistré. Vérifiez les champs.");
+    else {
+      const uploadedPaths: string[] = [];
+      for (const file of productImages) {
+        const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+        const path = userId + "/" + data.id + "/" + crypto.randomUUID() + "." + extension;
+        const { error: uploadError } = await supabase.storage.from("kouma-market").upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: false });
+        if (!uploadError) uploadedPaths.push(path);
+      }
+      let imageSaveError = null;
+      if (uploadedPaths.length) {
+        const result = await supabase.from("market_products").update({ image_paths: uploadedPaths }).eq("id", data.id);
+        imageSaveError = result.error;
+      }
+      setNotice(imageSaveError || (productImages.length && uploadedPaths.length === 0)
+        ? "Produit créé en brouillon, mais les photos n'ont pas pu être associées."
+        : "Produit enregistré comme brouillon. La modération doit le publier.");
+      setProductName(""); setProductDescription(""); setProductPrice(""); setProductImages([]);
+      await loadData();
+    }
     setSaving(false);
   }
 
@@ -164,6 +191,8 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
             <label style={label}>Nom du produit<input required minLength={2} maxLength={140} value={productName} onChange={e => setProductName(e.target.value)} style={field} /></label>
             <label style={label}>Description<textarea rows={2} maxLength={1600} value={productDescription} onChange={e => setProductDescription(e.target.value)} style={{ ...field, resize: "vertical" }} /></label>
             <label style={label}>Prix en FCFA<input type="number" min={0} max={1000000000} step={1} required value={productPrice} onChange={e => setProductPrice(e.target.value)} style={field} /></label>
+            <label style={label}>Photos du produit <small style={{ color: "#8791a0", fontWeight: 400 }}>4 maximum · JPEG, PNG ou WebP · 5 Mo par photo</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 4 || files.some(file => file.size > 5242880 || !["image/jpeg","image/png","image/webp"].includes(file.type))) { setError("Choisissez au maximum 4 images JPEG, PNG ou WebP de 5 Mo maximum chacune."); e.target.value = ""; setProductImages([]); return; } setError(""); setProductImages(files); }} style={{ ...field, padding: 8 }} /></label>
+            {productImages.length > 0 && <small style={muted}>{productImages.length} photo(s) sélectionnée(s).</small>}
             <label style={label}>État<select value={productCondition} onChange={e => setProductCondition(e.target.value)} style={field}><option value="new">Neuf</option><option value="used">Occasion</option><option value="refurbished">Reconditionné</option></select></label>
             <button type="submit" disabled={saving} style={primary}><PackagePlus size={15} /> Enregistrer le brouillon</button>
           </form>}
@@ -180,6 +209,7 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 12 }}>
             {visibleProducts.map(p => { const shop = shops.find(s => s.id === p.shop_id); const isPublic = p.publication_status === "published" && !!shop && shop.verification_status === "verified" && shop.shop_status === "active"; return <article key={p.id} style={{ border: "1px solid #e8edf3", borderRadius: 11, padding: 13 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><small style={{ color: "#1a4d8f", fontWeight: 700 }}>{categoryName(p.category_id)}</small>{!isPublic && <small style={{ color: "#8a5a12" }}>Brouillon</small>}</div>
+              {p.image_paths?.[0] && signedImages[p.image_paths[0]] && <img src={signedImages[p.image_paths[0]]} alt={p.name} loading="lazy" style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 8, marginTop: 8 }} />}
               <h3 style={{ margin: "8px 0 4px", fontSize: 14, color: "#172033" }}>{p.name}</h3><p style={{ ...muted, margin: "0 0 6px" }}>{shopNameFor(p.shop_id)}</p><p style={{ fontSize: 12, lineHeight: 1.5, color: "#4d596b", minHeight: 36 }}>{p.description || "Description non renseignée."}</p>
               <strong style={{ display: "block", fontSize: 17, color: "#1a4d8f" }}>{p.price_xof.toLocaleString("fr-FR")} FCFA</strong>
               <small style={{ display: "block", marginTop: 5, color: "#687386" }}>{p.condition === "new" ? "Neuf" : p.condition === "used" ? "Occasion" : "Reconditionné"} · {p.stock_status === "out_of_stock" ? "Rupture" : p.stock_status === "limited" ? "Stock limité" : p.stock_status === "on_order" ? "Sur commande" : "Disponible"}</small>
