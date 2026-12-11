@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { ShieldCheck, Flag, RefreshCw, CheckCircle2, Clock3, XCircle } from "lucide-react";
+import { Flag, RefreshCw, CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Report = {
