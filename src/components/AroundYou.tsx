@@ -37,7 +37,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
       supabase.from("market_shops").select("id,name,description,neighborhood_id,location_label,public_latitude,public_longitude").eq("verification_status", "verified").eq("shop_status", "active").limit(100),
       supabase.from("service_providers").select("id,display_title,description,neighborhood_id,city,public_latitude,public_longitude").eq("verification_status", "verified").limit(100),
       supabase.from("community_alerts").select("id,title,description,neighborhood_id,location_label,created_at").in("status", ["open", "being_handled"]).gt("expires_at", new Date().toISOString()).limit(100),
-      supabase.from("mobility_reports").select("id,title,description,neighborhood_id,location_label,created_at").in("status", ["open", "confirmed"]).gt("expires_at", new Date().toISOString()).limit(100),
+      supabase.from("mobility_reports").select("id,title,description,neighborhood_id,location_label,created_at,public_latitude,public_longitude").in("status", ["open", "confirmed"]).gt("expires_at", new Date().toISOString()).limit(100),
       supabase.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name")
     ]);
     if (shops.error || providers.error || alerts.error || mobility.error || areas.error) {
@@ -48,7 +48,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
       ...(shops.data || []).map((x: any) => ({ id: x.id, title: x.name, detail: x.description || "Commerce de quartier vérifié", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "shop" as const, latitude: x.public_latitude, longitude: x.public_longitude })),
       ...(providers.data || []).map((x: any) => ({ id: x.id, title: x.display_title, detail: x.description || "Prestataire vérifié", area: names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "service" as const, latitude: x.public_latitude, longitude: x.public_longitude })),
       ...(alerts.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Alerte communautaire active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "alert" as const, createdAt: x.created_at })),
-      ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "mobility" as const, createdAt: x.created_at }))
+      ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "mobility" as const, createdAt: x.created_at, latitude: x.public_latitude, longitude: x.public_longitude }))
     ];
     setPlaces(mapped);
     setNeighborhoods(areas.data || []);
@@ -133,7 +133,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
               <p style={{ ...muted, margin: "9px 0 4px" }}>{place.detail}</p>
               <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={13} />{place.area}</small>
               {routeLink(place) && <a href={routeLink(place)!} target="_blank" rel="noreferrer" style={{ ...button, marginTop: 10, minHeight: 36, textDecoration: "none" }}><Route size={15} /> Calculer l’itinéraire</a>}
-              {gps && !routeLink(place) && (place.kind === "shop" || place.kind === "service") && <p style={{ ...muted, margin: "8px 0 0" }}>Position publique du lieu non renseignée.</p>}
+              {gps && !routeLink(place) && (place.kind === "shop" || place.kind === "service" || place.kind === "mobility") && <p style={{ ...muted, margin: "8px 0 0" }}>Position publique du lieu non renseignée.</p>}
             </article>;
           })}
         </div>
