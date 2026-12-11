@@ -16,6 +16,7 @@ import SolidarityHub from "./components/SolidarityHub";
 import OpportunitiesHub from "./components/OpportunitiesHub";
 import AroundYou from "./components/AroundYou";
 import KnowledgeHub from "./components/KnowledgeHub";
+import TrustSafetyHub from "./components/TrustSafetyHub";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
@@ -28,7 +29,7 @@ const modules = [
   { name: "Opportunités", description: "Emplois, stages, formations et missions", icon: BriefcaseBusiness, status: "Version initiale disponible" },
   { name: "Savoirs pratiques", description: "Guides, tutoriels et réponses utiles", icon: BookOpen, status: "Version initiale disponible" },
   { name: "Communauté", description: "Un espace local pour les habitants et initiatives", icon: Users, status: "En préparation" },
-  { name: "Confiance & sécurité", description: "Signalements, modération et vérification", icon: ShieldCheck, status: "Fondation prête" },
+  { name: "Confiance & sécurité", description: "Signalements privés et suivi de modération", icon: ShieldCheck, status: "Version initiale disponible" },
   { name: "Autour de vous", description: "Découvrir les ressources proches sur une carte", icon: MapPin, status: "Version initiale disponible" }
 ];
 
@@ -54,6 +55,7 @@ export default function App() {
   const [profileBio, setProfileBio] = useState("");
   const [profileError, setProfileError] = useState("");
   const [canManageNeighborhoods, setCanManageNeighborhoods] = useState(false);
+  const [isTrustStaff, setIsTrustStaff] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowIntro(false), 1800);
@@ -120,6 +122,21 @@ export default function App() {
       .then(({ data, error: roleError }) => {
         if (!active) return;
         setCanManageNeighborhoods(!roleError && (data || []).length > 0);
+      });
+    return () => { active = false; };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!session?.user?.id || !supabase) {
+      setIsTrustStaff(false);
+      return;
+    }
+    let active = true;
+    supabase.from("user_roles").select("role").eq("user_id", session.user.id)
+      .in("role", ["moderator", "admin", "super_admin"])
+      .then(({ data, error: roleError }) => {
+        if (!active) return;
+        setIsTrustStaff(!roleError && (data || []).length > 0);
       });
     return () => { active = false; };
   }, [session?.user?.id]);
@@ -310,6 +327,7 @@ export default function App() {
           <a className="side-link" href="#entraide"><HandHeart size={18} /> Entraide</a>
           <a className="side-link" href="#opportunites"><BriefcaseBusiness size={18} /> Opportunités</a>
           <a className="side-link" href="#savoirs-pratiques"><BookOpen size={18} /> Savoirs pratiques</a>
+          <a className="side-link" href="#confiance-securite"><ShieldCheck size={18} /> Confiance & sécurité</a>
           {canManageNeighborhoods && <a className="side-link" href="#gestion-quartiers" title="Accès réservé aux administrateurs"><MapPin size={18} /> Gestion des quartiers</a>}
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Écosystème en construction</strong><small>Les services seront activés après leurs tests réels.</small></div></div>
         </aside>
@@ -322,6 +340,7 @@ export default function App() {
           <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
           <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
           <KnowledgeHub userId={session.user.id} />
+          <TrustSafetyHub userId={session.user.id} isTrustStaff={isTrustStaff} />
           <ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
