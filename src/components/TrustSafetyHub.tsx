@@ -31,6 +31,20 @@ export default function TrustSafetyHub({ userId, isTrustStaff }: Props) {
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
 
+  useEffect(() => {
+    const receiveTarget = (event: Event) => {
+      const detail = (event as CustomEvent<{targetType?: string; targetId?: string}>).detail;
+      const allowed = targets.some(([value]) => value === detail?.targetType);
+      if (!allowed || !detail?.targetId) return;
+      setTargetType(detail.targetType!);
+      setTargetId(detail.targetId);
+      setDetails("Signalement initié depuis la rubrique « Autour de vous ».");
+      setNotice("Élément sélectionné. Choisissez le motif, ajoutez les faits utiles, puis envoyez le signalement.");
+    };
+    window.addEventListener("kouma-report-target", receiveTarget);
+    return () => window.removeEventListener("kouma-report-target", receiveTarget);
+  }, []);
+
   const load = useCallback(async () => {
     if (!supabase) { setError("Service de données indisponible."); setLoading(false); return; }
     setLoading(true); setError("");
@@ -103,7 +117,7 @@ export default function TrustSafetyHub({ userId, isTrustStaff }: Props) {
     {notice && <p role="status" style={{margin:0,padding:11,borderRadius:8,background:"#edf8f1",color:"#17633c"}}>{notice}</p>}
     {!isTrustStaff && <form onSubmit={submitReport} style={{...box,display:"grid",gap:11}}>
       <strong style={{display:"flex",alignItems:"center",gap:8,color:"#1a4d8f"}}><Flag size={17}/> Signaler un abus</strong>
-      <p style={{margin:0,color:"#687386",fontSize:12}}>Le signalement est visible uniquement par vous et l'équipe habilitée. Copiez l'identifiant de la publication ou du profil concerné.</p>
+      <p style={{margin:0,color:"#687386",fontSize:12}}>Le signalement est visible uniquement par vous et l'équipe habilitée. Depuis « Autour de vous », utilisez « Signaler cet élément » pour préremplir automatiquement la cible. Vous pouvez aussi saisir son identifiant manuellement.</p>
       <label style={label}>Élément signalé<select style={input} value={targetType} onChange={e=>setTargetType(e.target.value)}>{targets.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
       <label style={label}>Identifiant de l'élément (UUID)<input style={input} value={targetId} onChange={e=>setTargetId(e.target.value)} required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label>
       <label style={label}>Motif<select style={input} value={reason} onChange={e=>setReason(e.target.value)}>{reasons.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
