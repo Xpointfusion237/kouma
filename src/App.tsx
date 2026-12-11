@@ -12,13 +12,14 @@ import ServiceHub from "./components/ServiceHub";
 import NeighborhoodMarket from "./components/NeighborhoodMarket";
 import CommunityAlerts from "./components/CommunityAlerts";
 import CommunityMobility from "./components/CommunityMobility";
+import SolidarityHub from "./components/SolidarityHub";
 import AroundYou from "./components/AroundYou";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
   { name: "Mesh communautaire", description: "Relais de proximité et synchronisation hors connexion", icon: Radio, status: "Développement natif requis" },
   { name: "Services de proximité", description: "Trouver un professionnel ou proposer son savoir-faire", icon: Wrench, status: "Version initiale disponible" },
-  { name: "Entraide", description: "Demandes et propositions d'aide non monétaire", icon: HandHeart, status: "Fondation prête" },
+  { name: "Entraide", description: "Demandes et propositions d'aide non monétaire", icon: HandHeart, status: "Version initiale disponible" },
   { name: "Alertes communautaires", description: "Signaler un danger, un accident ou une route bloquée", icon: Bell, status: "Version initiale disponible" },
   { name: "Mobilité", description: "Partager l'état des routes et les disponibilités de transport", icon: Compass, status: "Version initiale disponible" },
   { name: "Marché de quartier", description: "Commerces, produits et prix locaux", icon: ShoppingBag, status: "Version initiale disponible" },
@@ -304,6 +305,7 @@ export default function App() {
           <a className="side-link active" href="#accueil"><Activity size={18} /> Vue d’ensemble</a>
           <a className="side-link" href="#modules"><Compass size={18} /> Découvrir KOUMA</a>
           <a className="side-link" href="#autour-de-vous"><MapPin size={18} /> Autour de vous</a>
+          <a className="side-link" href="#entraide"><HandHeart size={18} /> Entraide</a>
           {canManageNeighborhoods && <a className="side-link" href="#gestion-quartiers" title="Accès réservé aux administrateurs"><MapPin size={18} /> Gestion des quartiers</a>}
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Écosystème en construction</strong><small>Les services seront activés après leurs tests réels.</small></div></div>
         </aside>
@@ -313,6 +315,7 @@ export default function App() {
             <div className="hero-visual" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="hero-core"><Radio size={48} /></div><span className="orbit-node node-one" /><span className="orbit-node node-two" /><span className="orbit-node node-three" /><span className="visual-label">MESH · FONDATION EN COURS</span></div>
           </section>
           <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
+          <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
           <ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
