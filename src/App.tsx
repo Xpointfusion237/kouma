@@ -17,9 +17,11 @@ import OpportunitiesHub from "./components/OpportunitiesHub";
 import AroundYou from "./components/AroundYou";
 import KnowledgeHub from "./components/KnowledgeHub";
 import TrustSafetyHub from "./components/TrustSafetyHub";
+import NotificationsHub from "./components/NotificationsHub";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
+  { name: "Centre de notifications", description: "Retrouver les informations qui vous concernent", icon: Bell, status: "Version initiale disponible" },
   { name: "Mesh communautaire", description: "Relais de proximité et synchronisation hors connexion", icon: Radio, status: "Développement natif requis" },
   { name: "Services de proximité", description: "Trouver un professionnel ou proposer son savoir-faire", icon: Wrench, status: "Version initiale disponible" },
   { name: "Entraide", description: "Demandes et propositions d'aide non monétaire", icon: HandHeart, status: "Version initiale disponible" },
@@ -322,6 +324,7 @@ export default function App() {
         <aside className="sidebar">
           <p className="side-caption">VOTRE ESPACE</p>
           <a className="side-link active" href="#accueil"><Activity size={18} /> Vue d’ensemble</a>
+          <a className="side-link" href="#notifications"><Bell size={18} /> Notifications</a>
           <a className="side-link" href="#modules"><Compass size={18} /> Découvrir KOUMA</a>
           <a className="side-link" href="#autour-de-vous"><MapPin size={18} /> Autour de vous</a>
           <a className="side-link" href="#entraide"><HandHeart size={18} /> Entraide</a>
@@ -336,6 +339,7 @@ export default function App() {
             <div className="hero-copy"><span className="eyebrow">LA PAROLE QUI CIRCULE</span><h1>Votre ville.<br /><em>Votre réseau.</em></h1><p>KOUMA rapproche les habitants, les professionnels et les initiatives locales. Même lorsque la connexion Internet devient indisponible, notre objectif reste de maintenir le lien.</p><a className="hero-link" href="#modules">Explorer les services <ArrowRight size={17} /></a></div>
             <div className="hero-visual" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="hero-core"><Radio size={48} /></div><span className="orbit-node node-one" /><span className="orbit-node node-two" /><span className="orbit-node node-three" /><span className="visual-label">MESH · FONDATION EN COURS</span></div>
           </section>
+          <NotificationsHub userId={session.user.id} />
           <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
           <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
           <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
@@ -346,7 +350,7 @@ export default function App() {
           <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <AroundYou neighborhoodId={profile.neighborhood_id || null} />
-          <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les annonces et contenus soumis restent soumis aux règles de validation.</p></div><span className="section-count">12 ESPACES</span></section>
+          <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les annonces et contenus soumis restent soumis aux règles de validation.</p></div><span className="section-count">13 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
           {error && <p className="auth-message error">{error}</p>}
