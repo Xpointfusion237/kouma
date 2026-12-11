@@ -133,6 +133,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
               <p style={{ ...muted, margin: "9px 0 4px" }}>{place.detail}</p>
               <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={13} />{place.area}</small>
               {routeLink(place) && <a href={routeLink(place)!} target="_blank" rel="noreferrer" style={{ ...button, marginTop: 10, minHeight: 36, textDecoration: "none" }}><Route size={15} /> Calculer l’itinéraire</a>}
+              <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("kouma-report-target", { detail: { targetType: place.kind === "shop" ? "market_shop" : place.kind === "service" ? "service_provider" : place.kind === "alert" ? "community_alert" : "mobility_report", targetId: place.id } })); document.getElementById("confiance-securite")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ ...button, marginTop: 9, minHeight: 36 }}><AlertTriangle size={14} /> Signaler cet élément</button>
               {gps && !routeLink(place) && (place.kind === "shop" || place.kind === "service" || place.kind === "mobility") && <p style={{ ...muted, margin: "8px 0 0" }}>Position publique du lieu non renseignée.</p>}
             </article>;
           })}
