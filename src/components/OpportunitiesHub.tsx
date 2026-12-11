@@ -280,7 +280,7 @@ export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
               </form>
             </div>;
           })}
-      </section>}
+      </section>
     </section>
   );
 }
