@@ -15,7 +15,7 @@ const button = { minHeight: 38, display: "inline-flex", alignItems: "center", ju
 const label = { display: "grid", gap: 6, color: "#344054", fontSize: 12, fontWeight: 700 } as const;
 const reasons = [["harassment","Harcèlement"],["fraud","Fraude"],["impersonation","Usurpation d'identité"],["scam","Arnaque"],["dangerous_content","Contenu dangereux"],["false_information","Fausse information"],["spam","Spam"],["privacy_violation","Atteinte à la vie privée"],["other","Autre"]];
 const targets = [["user","Profil membre"],["service_provider","Professionnel"],["market_shop","Commerce"],["opportunity","Opportunité"],["knowledge_resource","Ressource de savoir"],["solidarity_post","Publication d'entraide"],["community_alert","Alerte communautaire"],["mobility_report","Signalement mobilité"]];
-const statusText: Record<string,string> = { open:"Nouveau", under_review:"En examen", actioned:"Action effectuée", dismissed:"Non retenu", closed:"Clôturé" };
+const statusText: Record<string,string> = { open:"Nouveau", under_review:"En examen", actioned:"Traitement consigné", dismissed:"Non retenu", closed:"Clôturé" };
 const reasonText = (v:string) => reasons.find(x=>x[0]===v)?.[1] || v;
 const targetText = (v:string) => targets.find(x=>x[0]===v)?.[1] || v;
 
@@ -73,7 +73,7 @@ export default function TrustSafetyHub({ userId, isTrustStaff }: Props) {
     const why = (reviewReason[report.id] || "").trim();
     if (why.length < 5) { setError("Indiquez un motif de modération d'au moins 5 caractères."); return; }
     setBusy(true); setError(""); setNotice("");
-    const actionType = nextStatus === "dismissed" ? "dismiss_report" : nextStatus === "actioned" ? "hide_content" : "request_changes";
+    const actionType = nextStatus === "dismissed" ? "dismiss_report" : "request_changes";
     const {error:logError} = await supabase.from("moderation_actions").insert({
       moderator_id:userId,report_id:report.id,target_type:report.target_type,target_id:report.target_id,
       action_type:actionType,reason:why
