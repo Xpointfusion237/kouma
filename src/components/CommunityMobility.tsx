@@ -7,6 +7,7 @@ type Report = {
   id: string; user_id: string; report_type: string; title: string; description: string | null;
   city: string; neighborhood_id: string | null; location_label: string | null;
   severity: string; status: string; occurred_at: string; expires_at: string; created_at: string;
+  public_latitude: number | null; public_longitude: number | null;
 };
 type Feedback = { report_id: string; feedback_type: string };
 type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean };
@@ -43,13 +44,15 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
   const [severity, setSeverity] = useState("moderate");
   const [duration, setDuration] = useState("24");
   const [scope, setScope] = useState(neighborhoodId ? "neighborhood" : "city");
+  const [publicGps, setPublicGps] = useState<{ lat: number; lon: number } | null>(null);
+  const [gpsMessage, setGpsMessage] = useState("");
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
     setLoading(true); setError("");
     const [r, f] = await Promise.all([
       supabase.from("mobility_reports")
-        .select("id,user_id,report_type,title,description,city,neighborhood_id,location_label,severity,status,occurred_at,expires_at,created_at")
+        .select("id,user_id,report_type,title,description,city,neighborhood_id,location_label,severity,status,occurred_at,expires_at,created_at,public_latitude,public_longitude")
         .order("created_at", { ascending: false }).limit(100),
       supabase.from("mobility_feedback").select("report_id,feedback_type").eq("user_id", userId)
     ]);
@@ -64,6 +67,16 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
     return (active && ["open", "confirmed"].includes(r.status)) || r.user_id === userId || isAdmin;
   }).filter(r => filter === "all" || r.report_type === filter), [reports, filter, userId, isAdmin]);
 
+  function capturePublicGps() {
+    setGpsMessage("");
+    if (!navigator.geolocation) { setGpsMessage("La géolocalisation n’est pas disponible sur cet appareil."); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => { setPublicGps({ lat: p.coords.latitude, lon: p.coords.longitude }); setGpsMessage("Position obtenue. Elle sera publiée avec ce signalement."); },
+      e => setGpsMessage(e.code === 1 ? "Autorisation refusée. Vous pouvez publier sans GPS." : "Position indisponible. Vous pouvez publier sans GPS."),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!supabase || busy) return;
@@ -72,10 +85,11 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
     const { error: e1 } = await supabase.from("mobility_reports").insert({
       user_id: userId, report_type: reportType, title: title.trim(), description: description.trim() || null,
       city: "Bouaké", neighborhood_id: scope === "neighborhood" ? neighborhoodId : null,
-      location_label: location.trim() || null, severity, expires_at: expires
+      location_label: location.trim() || null, severity, expires_at: expires,
+      public_latitude: publicGps?.lat ?? null, public_longitude: publicGps?.lon ?? null
     });
     if (e1) setError("Publication impossible. Vérifiez le formulaire et votre connexion.");
-    else { setNotice("Information mobilité publiée. Elle reste non confirmée jusqu'à vérification."); setTitle(""); setDescription(""); setLocation(""); await load(); }
+    else { setNotice("Information mobilité publiée. Elle reste non confirmée jusqu'à vérification."); setTitle(""); setDescription(""); setLocation(""); setPublicGps(null); setGpsMessage(""); await load(); }
     setBusy(false);
   }
 
@@ -122,6 +136,7 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
         <label style={label}>Titre<input required minLength={5} maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex. Circulation ralentie sur…" style={field} /></label>
         <label style={label}>Détails facultatifs<textarea maxLength={1200} rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="Sens concerné, repère public, heure observée…" style={{ ...field, resize: "vertical" }} /></label>
         <label style={label}>Lieu ou repère public<input maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="Ex. Carrefour de la mairie, Bouaké" style={field} /></label>
+        <div style={{ display: "grid", gap: 6 }}><button type="button" onClick={capturePublicGps} style={{ ...primary, justifySelf: "start", background: publicGps ? "#edf8f1" : "#eef3f8", color: publicGps ? "#17633c" : "#1a4d8f" }}><MapPin size={15} /> {publicGps ? "Position du signalement ajoutée" : "Ajouter la position GPS du lieu"}</button><small style={muted}>Facultatif. Activez-le uniquement si vous êtes physiquement sur le lieu du signalement. Ne partagez jamais les coordonnées de votre domicile privé.</small>{gpsMessage && <small role="status" style={muted}>{gpsMessage}</small>}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,180px),1fr))", gap: 10 }}>
           <label style={label}>Diffusion<select value={scope} onChange={e => setScope(e.target.value)} style={field}><option value="city">Toute la ville</option><option value="neighborhood" disabled={!neighborhoodId}>Mon quartier</option></select></label>
           <label style={label}>Durée<select value={duration} onChange={e => setDuration(e.target.value)} style={field}><option value="1">1 heure</option><option value="6">6 heures</option><option value="24">24 heures</option><option value="72">3 jours</option><option value="168">7 jours</option></select></label>
@@ -138,7 +153,7 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
           return <article key={report.id} style={{ padding: 14, border: "1px solid #e5eaf0", borderRadius: 10, display: "grid", gap: 8 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 9, flexWrap: "wrap" }}><div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800 }}>{typeName(report.report_type).toUpperCase()}</span><h3 style={{ margin: "5px 0", color: "#172033", fontSize: 16 }}>{report.title}</h3></div><span style={{ padding: "5px 8px", borderRadius: 20, background: active ? "#edf8f1" : "#f1f3f6", color: active ? "#17633c" : "#687386", fontSize: 10, fontWeight: 700 }}>{statusName(report.status)}</span></div>
             {report.description && <p style={{ margin: 0, color: "#4d596b", fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{report.description}</p>}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, color: "#687386", fontSize: 11 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><MapPin size={13} /> {report.location_label || report.city}</span><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Clock3 size={13} /> {remaining(report.expires_at)}</span><span>Gravité : {severityName(report.severity)}</span><span>{new Date(report.created_at).toLocaleString("fr-FR")}</span></div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, color: "#687386", fontSize: 11 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><MapPin size={13} /> {report.location_label || report.city}</span>{Number.isFinite(report.public_latitude) && Number.isFinite(report.public_longitude) && <a href={`https://www.openstreetmap.org/?mlat=${report.public_latitude}&mlon=${report.public_longitude}#map=17/${report.public_latitude}/${report.public_longitude}`} target="_blank" rel="noreferrer" style={{ color: "#1a4d8f", fontWeight: 700 }}>Voir le point GPS</a>}<span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Clock3 size={13} /> {remaining(report.expires_at)}</span><span>Gravité : {severityName(report.severity)}</span><span>{new Date(report.created_at).toLocaleString("fr-FR")}</span></div>
             {active && !own && <div style={{ display: "flex", gap: 7, flexWrap: "wrap", borderTop: "1px solid #edf0f4", paddingTop: 9 }}>
               <button type="button" disabled={busy || !!feedback} onClick={() => void sendFeedback(report,"still_valid")} style={{ ...primary, minHeight: 33, padding: "6px 9px", fontSize: 11, background: "#edf8f1", color: "#17633c" }}><CheckCircle2 size={14} /> Toujours valable</button>
               <button type="button" disabled={busy || !!feedback} onClick={() => void sendFeedback(report,"cleared")} style={{ ...primary, minHeight: 33, padding: "6px 9px", fontSize: 11, background: "#eef3f8", color: "#1a4d8f" }}>Voie dégagée</button>
