@@ -27,6 +27,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
   const [error, setError] = useState("");
   const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null);
   const [gpsMessage, setGpsMessage] = useState("");
+  const [routeMode, setRouteMode] = useState<"car" | "bike" | "foot">("car");
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
@@ -78,7 +79,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
   const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${gps ? `&marker=${center.lat}%2C${center.lon}` : ""}`;
   const mapLink = gps ? `https://www.openstreetmap.org/?mlat=${center.lat}&mlon=${center.lon}#map=15/${center.lat}/${center.lon}` : "https://www.openstreetmap.org/#map=13/7.69/-5.03";
   const routeLink = (place: Place) => gps && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
-    ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${encodeURIComponent(`${gps.lat},${gps.lon};${place.latitude},${place.longitude}`)}`
+    ? `https://www.openstreetmap.org/directions?engine=${routeMode === "car" ? "fossgis_osrm_car" : routeMode === "bike" ? "fossgis_osrm_bike" : "fossgis_osrm_foot"}&route=${encodeURIComponent(`${gps.lat},${gps.lon};${place.latitude},${place.longitude}`)}`
     : null;
 
   return (
@@ -97,7 +98,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
         <a href={mapLink} target="_blank" rel="noreferrer" style={{ ...button, textDecoration: "none" }}>Ouvrir la carte <ExternalLink size={15} /></a>
       </div>
       {gpsMessage && <p role="status" style={{ ...muted, margin: "0 0 12px" }}>{gpsMessage}</p>}
-      {gps && <p style={{ ...muted, margin: "0 0 12px" }}>Pour calculer un trajet, votre position sera transmise à OpenStreetMap uniquement lorsque vous ouvrirez un itinéraire. KOUMA ne l’enregistre pas.</p>}
+      {gps && <div style={{ margin: "0 0 12px" }}><p style={{ ...muted, margin: "0 0 8px" }}>Choisissez votre mode de déplacement. Votre position sera transmise à OpenStreetMap uniquement à l’ouverture de l’itinéraire ; KOUMA ne l’enregistre pas.</p><label style={{ display: "inline-grid", gap: 5, color: "#344054", fontSize: 12, fontWeight: 700 }}>Mode de déplacement<select value={routeMode} onChange={e => setRouteMode(e.target.value as "car" | "bike" | "foot")} style={{ minHeight: 38, padding: "7px 10px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f" }}><option value="car">En voiture</option><option value="bike">À vélo</option><option value="foot">À pied</option></select></label></div>}
 
       <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid #dbe3ed", background: "#eef2f6" }}>
         <iframe title="Carte OpenStreetMap de Bouaké" src={mapUrl} loading="lazy" style={{ display: "block", width: "100%", height: 330, border: 0 }} />
