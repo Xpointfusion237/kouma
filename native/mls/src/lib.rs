@@ -81,6 +81,42 @@ impl MlsEngine {
     }
 }
 
+
+ // API JavaScript exposée uniquement sur la cible WebAssembly navigateur.
+#[cfg(target_arch = "wasm32")]
+mod wasm {
+    use super::MlsEngine;
+    use wasm_bindgen::prelude::*;
+
+    #[wasm_bindgen]
+    pub struct WasmMlsEngine {
+        inner: MlsEngine,
+    }
+
+    #[wasm_bindgen]
+    impl WasmMlsEngine {
+        /// Initialise une identité MLS locale pour cet appareil.
+        #[wasm_bindgen(constructor)]
+        pub fn new(identity: String) -> Result<WasmMlsEngine, JsValue> {
+            let inner = MlsEngine::new(identity.as_bytes())
+                .map_err(|error| JsValue::from_str(&error))?;
+            Ok(Self { inner })
+        }
+
+        /// Retourne uniquement le KeyPackage public signé (format TLS MLS).
+        pub fn create_key_package(&self) -> Result<Vec<u8>, JsValue> {
+            self.inner
+                .create_key_package()
+                .map_err(|error| JsValue::from_str(&error))
+        }
+
+        /// Identifiant du profil cryptographique utilisé.
+        pub fn ciphersuite_name(&self) -> String {
+            self.inner.ciphersuite_name().to_owned()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
