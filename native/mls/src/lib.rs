@@ -186,11 +186,9 @@ mod tests {
             .merge_pending_commit(&alice.provider)
             .expect("Alice commits the new epoch");
 
-        let welcome: openmls::prelude::MlsMessageIn = welcome.into();
-        let welcome = welcome.into_welcome().expect("MLS Welcome message");
         let staged = StagedWelcome::new_from_welcome(
             &bob.provider,
-            group_config.join_config(),
+            &group_config.join_config(),
             welcome,
             Some(alice_group.export_ratchet_tree().into()),
         )
@@ -205,8 +203,9 @@ mod tests {
             .create_message(&alice.provider, &alice.signer, plaintext)
             .expect("Alice encrypts the application message");
 
+        let encrypted: openmls::prelude::MlsMessageIn = encrypted.into();
         let protocol_message = encrypted
-            .into_protocol_message()
+            .try_into_protocol_message()
             .expect("Encrypted MLS protocol message");
         let processed = bob_group
             .process_message(&bob.provider, protocol_message)
