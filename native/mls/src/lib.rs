@@ -139,4 +139,84 @@ mod tests {
             "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519"
         );
     }
+
+    /// Vérifie un vrai échange MLS entre deux moteurs indépendants.
+    /// Le test utilise le stockage mémoire uniquement : il ne valide pas encore
+    /// la persistance sur disque ou dans IndexedDB.
+    #[test]
+    fn two_members_exchange_an_encrypted_application_message() {
+        use openmls::prelude::{
+            MlsGroup, MlsGroupCreateConfig, ProcessedMessageContent, StagedWelcome,
+        };
+
+        let alice = MlsEngine::new(b"kouma-alice-device").expect("Alice identity");
+        let bob = MlsEngine::new(b"kouma-bob-device").expect("Bob identity");
+
+        let bob_key_package = KeyPackage::builder()
+            .build(
+                KOUMA_CIPHERSUITE,
+                &bob.provider,
+                &bob.signer,
+                bob.credential.clone(),
+            )
+            .expect("Bob KeyPackage");
+
+        let group_config = MlsGroupCreateConfig::builder()
+            .ciphersuite(KOUMA_CIPHERSUITE)
+            .use_ratchet_tree_extension(true)
+            .build();
+
+        let mut alice_group = MlsGroup::new(
+            &alice.provider,
+            &alice.signer,
+            &group_config,
+            alice.credential.clone(),
+        )
+        .expect("Alice group creation");
+
+        let (_commit, welcome, _group_info) = alice_group
+            .add_members(
+                &alice.provider,
+                &alice.signer,
+                std::slice::from_ref(bob_key_package.key_package()),
+            )
+            .expect("Add Bob to the MLS group");
+
+        alice_group
+            .merge_pending_commit(&alice.provider)
+            .expect("Alice commits the new epoch");
+
+        let welcome: openmls::prelude::MlsMessageIn = welcome.into();
+        let welcome = welcome.into_welcome().expect("MLS Welcome message");
+        let staged = StagedWelcome::new_from_welcome(
+            &bob.provider,
+            group_config.join_config(),
+            welcome,
+            Some(alice_group.export_ratchet_tree().into()),
+        )
+        .expect("Bob validates the Welcome");
+
+        let mut bob_group = staged
+            .into_group(&bob.provider)
+            .expect("Bob joins the MLS group");
+
+        let plaintext = b"KOUMA MLS confidential test";
+        let encrypted = alice_group
+            .create_message(&alice.provider, &alice.signer, plaintext)
+            .expect("Alice encrypts the application message");
+
+        let protocol_message = encrypted
+            .into_protocol_message()
+            .expect("Encrypted MLS protocol message");
+        let processed = bob_group
+            .process_message(&bob.provider, protocol_message)
+            .expect("Bob decrypts and validates the message");
+
+        match processed.into_content() {
+            ProcessedMessageContent::ApplicationMessage(message) => {
+                assert_eq!(message.into_bytes(), plaintext);
+            }
+            _ => panic!("Expected an MLS application message"),
+        }
+    }
 }
