@@ -146,7 +146,8 @@ mod tests {
     #[test]
     fn two_members_exchange_an_encrypted_application_message() {
         use openmls::prelude::{
-            MlsGroup, MlsGroupCreateConfig, ProcessedMessageContent, StagedWelcome,
+            MlsGroup, MlsGroupCreateConfig, MlsMessageBodyIn, MlsMessageIn,
+            ProcessedMessageContent, StagedWelcome,
         };
 
         let alice = MlsEngine::new(b"kouma-alice-device").expect("Alice identity");
@@ -185,6 +186,12 @@ mod tests {
         alice_group
             .merge_pending_commit(&alice.provider)
             .expect("Alice commits the new epoch");
+
+        let welcome: MlsMessageIn = welcome.into();
+        let welcome = match welcome.extract() {
+            MlsMessageBodyIn::Welcome(welcome) => welcome,
+            _ => panic!("Expected an MLS Welcome message"),
+        };
 
         let staged = StagedWelcome::new_from_welcome(
             &bob.provider,
