@@ -15,4 +15,8 @@ openmls_basic_credential = "=0.6.0"
 openmls_rust_crypto = "=0.6.0"
 tls_codec = "0.5"
 
+# Active la source d'aléatoire JavaScript exigée par getrandom 0.2 sur wasm32.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }
+
 [dev-dependencies]
