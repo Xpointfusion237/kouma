@@ -1,0 +1,106 @@
+//! Moteur cryptographique MLS de KOUMA.
+//!
+//! Les secrets et clés privées restent dans le stockage local du fournisseur
+//! OpenMLS. Seul le KeyPackage public est exportable vers le service de relais.
+//! Aucun texte de message ni état privé n'est envoyé à Supabase.
+
+use openmls::{
+    credentials::{BasicCredential, CredentialWithKey},
+    key_packages::KeyPackage,
+    prelude::{Ciphersuite, SignatureScheme},
+};
+use openmls_basic_credential::SignatureKeyPair;
+use openmls_rust_crypto::OpenMlsRustCrypto;
+use openmls::prelude::OpenMlsProvider;
+use tls_codec::Serialize;
+
+/// Profil cryptographique unique initial de KOUMA (RFC 9420).
+pub const KOUMA_CIPHERSUITE: Ciphersuite =
+    Ciphersuite::MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
+
+/// Limite de taille pour l'identité applicative encodée dans le Credential.
+const MAX_IDENTITY_BYTES: usize = 256;
+
+/// Instance locale MLS. Ne pas sérialiser cet objet vers le serveur.
+pub struct MlsEngine {
+    provider: OpenMlsRustCrypto,
+    signer: SignatureKeyPair,
+    credential: CredentialWithKey,
+}
+
+impl MlsEngine {
+    /// Crée une identité cryptographique locale et conserve la clé de signature
+    /// dans le keystore du fournisseur OpenMLS.
+    pub fn new(identity: &[u8]) -> Result<Self, String> {
+        if identity.is_empty() || identity.len() > MAX_IDENTITY_BYTES {
+            return Err("L'identité doit contenir entre 1 et 256 octets".to_owned());
+        }
+
+        let provider = OpenMlsRustCrypto::default();
+        let credential = BasicCredential::new(identity.to_vec());
+        let signer = SignatureKeyPair::new(SignatureScheme::ED25519)
+            .map_err(|error| format!("Génération de la clé de signature impossible: {error}"))?;
+
+        signer
+            .store(provider.storage())
+            .map_err(|error| format!("Stockage local de la clé impossible: {error}"))?;
+
+        let credential = CredentialWithKey {
+            credential: credential.into(),
+            signature_key: signer.public().into(),
+        };
+
+        Ok(Self {
+            provider,
+            signer,
+            credential,
+        })
+    }
+
+    /// Produit un KeyPackage MLS signé. Les octets retournés sont publics :
+    /// ils peuvent être publiés comme KeyPackage à usage unique.
+    pub fn create_key_package(&self) -> Result<Vec<u8>, String> {
+        let bundle = KeyPackage::builder()
+            .build(
+                KOUMA_CIPHERSUITE,
+                &self.provider,
+                &self.signer,
+                self.credential.clone(),
+            )
+            .map_err(|error| format!("Création du KeyPackage impossible: {error}"))?;
+
+        bundle
+            .key_package()
+            .tls_serialize_detached()
+            .map_err(|error| format!("Sérialisation du KeyPackage impossible: {error}"))
+    }
+
+    /// Retourne le nom stable du profil, jamais de secret cryptographique.
+    pub const fn ciphersuite_name(&self) -> &'static str {
+        "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_empty_identity() {
+        assert!(MlsEngine::new(b"").is_err());
+    }
+
+    #[test]
+    fn creates_a_public_key_package() {
+        let engine = MlsEngine::new(b"kouma-test-device").expect("identity creation");
+        let key_package = engine
+            .create_key_package()
+            .expect("public KeyPackage creation");
+
+        assert!(!key_package.is_empty());
+        assert_eq!(
+            engine.ciphersuite_name(),
+            "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519"
+        );
+    }
+}
