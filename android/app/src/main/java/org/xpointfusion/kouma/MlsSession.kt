@@ -16,6 +16,11 @@ internal object MlsNative {
     external fun nativeCreateKeyPackage(handle: Long): ByteArray
     external fun nativeSignerPublicKey(handle: Long): ByteArray
     external fun nativeCiphersuiteName(handle: Long): String
+    external fun nativeCreateGroup(handle: Long): ByteArray
+    external fun nativeLoadGroup(handle: Long, groupId: ByteArray)
+    external fun nativeAddMember(handle: Long, keyPackage: ByteArray): ByteArray
+    external fun nativeEncryptGroupMessage(handle: Long, plaintext: ByteArray): ByteArray
+    external fun nativeProcessGroupMessage(handle: Long, message: ByteArray): ByteArray?
     external fun nativeDestroy(handle: Long)
 }
 
@@ -45,6 +50,45 @@ class MlsSession private constructor(
     fun createPublicKeyPackage(): ByteArray {
         checkOpen()
         return MlsNative.nativeCreateKeyPackage(nativeHandle)
+    }
+
+    /** Crée un groupe MLS et retourne son identifiant public TLS. */
+    @Synchronized
+    fun createGroup(): ByteArray {
+        checkOpen()
+        return MlsNative.nativeCreateGroup(nativeHandle)
+    }
+
+    /** Recharge un groupe depuis la base SQLite MLS chiffrée. */
+    @Synchronized
+    fun loadGroup(groupId: ByteArray) {
+        checkOpen()
+        require(groupId.isNotEmpty()) { "L'identifiant du groupe MLS est obligatoire." }
+        MlsNative.nativeLoadGroup(nativeHandle, groupId)
+    }
+
+    /** Ajoute un membre et retourne le paquet KMG1 contenant Commit + Welcome. */
+    @Synchronized
+    fun addMember(publicKeyPackage: ByteArray): ByteArray {
+        checkOpen()
+        require(publicKeyPackage.isNotEmpty()) { "Le KeyPackage public est obligatoire." }
+        return MlsNative.nativeAddMember(nativeHandle, publicKeyPackage)
+    }
+
+    /** Chiffre un message applicatif pour le groupe actif. */
+    @Synchronized
+    fun encryptMessage(plaintext: ByteArray): ByteArray {
+        checkOpen()
+        require(plaintext.isNotEmpty()) { "Le message MLS ne peut pas être vide." }
+        return MlsNative.nativeEncryptGroupMessage(nativeHandle, plaintext)
+    }
+
+    /** Retourne le texte déchiffré, ou null lorsqu'un commit/proposal a été traité. */
+    @Synchronized
+    fun processMessage(message: ByteArray): ByteArray? {
+        checkOpen()
+        require(message.isNotEmpty()) { "Le message MLS reçu est obligatoire." }
+        return MlsNative.nativeProcessGroupMessage(nativeHandle, message)
     }
 
     @Synchronized
