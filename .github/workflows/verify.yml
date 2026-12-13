@@ -16,31 +16,24 @@ jobs:
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
-
       - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Installer les dépendances web
         run: npm install
-
       - name: Vérifier TypeScript et compiler
         run: npm run build
-
       - name: Vérifier le manifeste et le service worker PWA
         run: |
           node --check public/sw.js
           node -e "JSON.parse(require('node:fs').readFileSync('public/manifest.webmanifest', 'utf8'))"
-
       - name: Installer Rust stable et la cible WebAssembly
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-
       - name: Tester le moteur MLS natif
         run: cargo test --manifest-path native/mls/Cargo.toml
-
       - name: Vérifier la compilation WebAssembly
         run: cargo check --manifest-path native/mls/Cargo.toml --target wasm32-unknown-unknown
 
@@ -50,29 +43,24 @@ jobs:
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
-
       - name: Installer Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Installer la plateforme Android 35
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-
       - name: Installer Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Installer Rust stable et les cibles Android
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
-
       - name: Configurer le NDK Android
         run: |
           NDK_DIR="$ANDROID_HOME/ndk/27.2.12479018"
@@ -80,36 +68,28 @@ jobs:
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
           echo "NDK sélectionné : $NDK_DIR"
-
       - name: Installer cargo-ndk
         run: cargo install cargo-ndk --locked
-
       - name: Vérifier la compilation du moteur MLS pour Android
         working-directory: native/mls
         run: cargo ndk -t arm64-v8a -t x86_64 check
-
       - name: Compiler les bibliothèques natives KOUMA pour Android
         working-directory: native/mls
         run: cargo ndk -t arm64-v8a -t x86_64 -o ../../android/app/src/main/jniLibs build --release
-
       - name: Vérifier les bibliothèques JNI ARM64 et x86_64
         run: |
           test -s android/app/src/main/jniLibs/arm64-v8a/libkouma_mls.so
           test -s android/app/src/main/jniLibs/x86_64/libkouma_mls.so
-
       - name: Compiler l'application Android et ses tests instrumentés
         run: gradle -p android :app:assembleDebug :app:assembleDebugAndroidTest
-
       - name: Vérifier le paquet de tests Android
         run: test -s android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-
       - name: Vérifier que le moteur MLS est embarqué dans l'APK
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkouma_mls.so'
           unzip -l "$APK" | grep -F 'lib/x86_64/libkouma_mls.so'
-
       - name: Archiver l’APK Android compilé
         uses: actions/upload-artifact@v4
         with:
@@ -117,7 +97,6 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
-
       - name: Exécuter les tests MLS sur un émulateur Android API 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -128,6 +107,21 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
-          script: gradle -p android --no-daemon --stacktrace :app:connectedDebugAndroidTest
+          script: |
+            adb logcat -c
+            gradle -p android --no-daemon --stacktrace :app:connectedDebugAndroidTest || {
+              adb logcat -d -v threadtime > android-emulator-logcat.txt
+              exit 1
+            }
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
+      - name: Archiver les journaux Android en cas d’échec
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kouma-android-diagnostics
+          path: |
+            android-emulator-logcat.txt
+            android/app/build/reports/androidTests/connected/debug/
+          if-no-files-found: ignore
+          retention-days: 7
