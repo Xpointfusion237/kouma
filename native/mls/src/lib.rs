@@ -38,14 +38,18 @@ impl MlsEngine<OpenMlsRustCrypto> {
 
 impl<P: OpenMlsProvider> MlsEngine<P> {
     fn with_provider(identity: &[u8], provider: P) -> Result<Self, String> {
-        if identity.is_empty() || identity.len() > MAX_IDENTITY_BYTES {
-            return Err("L'identité doit contenir entre 1 et 256 octets".to_owned());
-        }
-        let credential = BasicCredential::new(identity.to_vec());
         let signer = SignatureKeyPair::new(SignatureScheme::ED25519)
             .map_err(|error| format!("Génération de la clé de signature impossible: {error}"))?;
         signer.store(provider.storage())
             .map_err(|error| format!("Stockage local de la clé impossible: {error}"))?;
+        Self::with_signer(identity, provider, signer)
+    }
+
+    fn with_signer(identity: &[u8], provider: P, signer: SignatureKeyPair) -> Result<Self, String> {
+        if identity.is_empty() || identity.len() > MAX_IDENTITY_BYTES {
+            return Err("L'identité doit contenir entre 1 et 256 octets".to_owned());
+        }
+        let credential = BasicCredential::new(identity.to_vec());
         let credential = CredentialWithKey {
             credential: credential.into(),
             signature_key: signer.public().into(),
@@ -71,7 +75,25 @@ impl MlsEngine<android_storage::AndroidMlsProvider> {
     pub fn new_android(identity: &[u8], database_path: &std::path::Path, data_key: &[u8]) -> Result<Self, String> {
         android_storage::initialize_storage_key(data_key)?;
         let provider = android_storage::AndroidMlsProvider::open(database_path)?;
-        Self::with_provider(identity, provider)
+        let public_key_path = database_path.with_extension("signing-key.pub");
+        let signer = if public_key_path.exists() {
+            let public_key = std::fs::read(&public_key_path)
+                .map_err(|error| format!("Lecture de l'identité cryptographique impossible: {error}"))?;
+            SignatureKeyPair::read(provider.storage(), &public_key, SignatureScheme::ED25519)
+                .ok_or_else(|| "La clé privée MLS enregistrée est absente ou illisible ; ouverture refusée".to_owned())?
+        } else {
+            let signer = SignatureKeyPair::new(SignatureScheme::ED25519)
+                .map_err(|error| format!("Génération de la clé de signature impossible: {error}"))?;
+            signer.store(provider.storage())
+                .map_err(|error| format!("Persistance de la clé de signature impossible: {error}"))?;
+            let temporary_path = public_key_path.with_extension("pub.tmp");
+            std::fs::write(&temporary_path, signer.public())
+                .map_err(|error| format!("Écriture de la référence publique impossible: {error}"))?;
+            std::fs::rename(&temporary_path, &public_key_path)
+                .map_err(|error| format!("Validation de la référence publique impossible: {error}"))?;
+            signer
+        };
+        Self::with_signer(identity, provider, signer)
     }
 }
 
