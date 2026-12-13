@@ -1,11 +1,14 @@
 package org.xpointfusion.kouma
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -14,10 +17,13 @@ import android.webkit.WebViewClient
 
 /**
  * Hôte Android de l'application KOUMA hébergée sur Cloudflare Pages.
- * Les capacités natives (MLS/Mesh) ne sont pas encore exposées au JavaScript.
+ * Le seul accès natif accordé à la page pour l'instant concerne les appels
+ * micro/caméra, après validation des permissions Android.
  */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private var pendingMediaRequest: PermissionRequest? = null
+    private var pendingMediaResources: Array<String> = emptyArray()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,7 +46,15 @@ class MainActivity : Activity() {
                 javaScriptCanOpenWindowsAutomatically = false
                 safeBrowsingEnabled = true
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    runOnUiThread { handleMediaPermissionRequest(request) }
+                }
+
+                override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                    if (pendingMediaRequest == request) clearPendingMediaRequest()
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
@@ -70,6 +84,71 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun handleMediaPermissionRequest(request: PermissionRequest) {
+        if (request.origin.scheme != "https" || request.origin.host != KOUMA_HOST) {
+            request.deny()
+            return
+        }
+
+        val requested = request.resources.filter {
+            it == PermissionRequest.RESOURCE_AUDIO_CAPTURE ||
+                it == PermissionRequest.RESOURCE_VIDEO_CAPTURE
+        }
+        if (requested.isEmpty()) {
+            request.deny()
+            return
+        }
+
+        pendingMediaRequest?.deny()
+        clearPendingMediaRequest()
+
+        val missingPermissions = buildList {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in requested &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.RECORD_AUDIO)
+
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in requested &&
+                checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.CAMERA)
+        }
+
+        if (missingPermissions.isEmpty()) {
+            request.grant(requested.toTypedArray())
+        } else {
+            pendingMediaRequest = request
+            pendingMediaResources = requested.toTypedArray()
+            requestPermissions(missingPermissions.toTypedArray(), MEDIA_PERMISSION_REQUEST)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != MEDIA_PERMISSION_REQUEST) return
+
+        val request = pendingMediaRequest ?: return
+        val allowed = pendingMediaResources.filter { resource ->
+            when (resource) {
+                PermissionRequest.RESOURCE_AUDIO_CAPTURE ->
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                PermissionRequest.RESOURCE_VIDEO_CAPTURE ->
+                    checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                else -> false
+            }
+        }
+
+        if (allowed.isNotEmpty()) request.grant(allowed.toTypedArray()) else request.deny()
+        clearPendingMediaRequest()
+    }
+
+    private fun clearPendingMediaRequest() {
+        pendingMediaRequest = null
+        pendingMediaResources = emptyArray()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         webView.saveState(outState)
         super.onSaveInstanceState(outState)
@@ -85,6 +164,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        clearPendingMediaRequest()
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.loadUrl("about:blank")
@@ -97,5 +177,6 @@ class MainActivity : Activity() {
     private companion object {
         const val KOUMA_HOST = "kouma.pages.dev"
         const val KOUMA_URL = "https://kouma.pages.dev"
+        const val MEDIA_PERMISSION_REQUEST = 410
     }
 }
