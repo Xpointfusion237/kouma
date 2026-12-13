@@ -29,7 +29,7 @@ Le dépôt contient l'application web React/Vite, le crate Rust `native/mls`, un
 
 - Clé AES-GCM non exportable générée dans Android Keystore.
 - DEK aléatoire de 256 bits enveloppée avec cette clé ; seule l'enveloppe est stockée dans `noBackupFilesDir`.
-- La DEK temporaire est effacée du tableau Kotlin après l'appel JNI ; Rust garde une copie protégée en mémoire pendant la vie du processus.
+- La DEK temporaire est effacée du tableau Kotlin après l'appel JNI. Rust conserve une copie Zeroizing tant qu'au moins un fournisseur SQLite est ouvert, puis l'efface à la fermeture du dernier fournisseur. Les accès au coffre Kotlin sont sérialisés ; une autre identité doit attendre la fermeture de la session active.
 - L'enveloppe existante altérée ou illisible entraîne un refus d'ouverture, sans remplacement silencieux de la clé.
 - À faire : stratégie de rotation et validation de la perte/révocation de la clé Keystore.
 
