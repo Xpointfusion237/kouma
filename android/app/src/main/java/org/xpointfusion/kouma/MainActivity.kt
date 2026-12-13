@@ -15,6 +15,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.ValueCallback
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 
 /**
  * Hôte Android de l'application KOUMA hébergée sur Cloudflare Pages.
@@ -95,11 +98,55 @@ class MainActivity : Activity() {
             }
         }
 
+        installNativeMessageBridge(webView)
         setContentView(webView)
         if (savedInstanceState == null) {
             webView.loadUrl(KOUMA_URL)
         } else {
             webView.restoreState(savedInstanceState)
+        }
+    }
+
+    /**
+     * Canal natif strictement limité à l'origine KOUMA officielle.
+     * Seule la commande ping est autorisée à ce stade : aucune clé ni donnée MLS
+     * n'est exposée avant la mise en place de la validation du JWT Supabase.
+     */
+    private fun installNativeMessageBridge(target: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+
+        WebViewCompat.addWebMessageListener(
+            target,
+            NATIVE_BRIDGE_NAME,
+            setOf(NATIVE_ORIGIN_RULE)
+        ) { _, message, sourceOrigin, isMainFrame, replyProxy ->
+            val trustedOrigin = sourceOrigin.scheme == "https" &&
+                sourceOrigin.host == KOUMA_HOST &&
+                (sourceOrigin.port == -1 || sourceOrigin.port == 443)
+            if (!isMainFrame || !trustedOrigin || message.data.length > MAX_BRIDGE_MESSAGE_LENGTH) {
+                return@addWebMessageListener
+            }
+
+            val response = runCatching {
+                val request = JSONObject(message.data)
+                val requestId = request.optString("id").take(MAX_BRIDGE_ID_LENGTH)
+                if (request.optString("command") == "ping") {
+                    JSONObject()
+                        .put("id", requestId)
+                        .put("ok", true)
+                        .put("result", JSONObject()
+                            .put("bridge", "ready")
+                            .put("protocolVersion", BRIDGE_PROTOCOL_VERSION))
+                } else {
+                    JSONObject()
+                        .put("id", requestId)
+                        .put("ok", false)
+                        .put("error", "Commande native non disponible.")
+                }
+            }.getOrElse {
+                JSONObject().put("ok", false).put("error", "Message natif invalide.")
+            }
+            replyProxy.postMessage(response.toString())
         }
     }
 
