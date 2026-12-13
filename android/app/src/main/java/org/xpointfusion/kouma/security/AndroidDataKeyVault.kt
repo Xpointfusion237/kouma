@@ -40,7 +40,9 @@ internal class AndroidDataKeyVault(private val privateDirectory: File) {
 
     private fun loadOrCreateDataKey(): ByteArray {
         val wrapped = wrappedKeyFile.baseFile
-        if (wrapped.exists()) {
+        val backup = File(wrapped.parentFile, "${wrapped.name}.bak")
+        if (wrapped.exists() || backup.exists()) {
+            // AtomicFile peut conserver .bak après une interruption : readFully restaure ce backup.
             return unwrap(wrappedKeyFile.readFully())
         }
         if (File(privateDirectory, "kouma-mls.sqlite").exists()) {
