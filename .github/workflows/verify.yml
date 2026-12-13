@@ -1,5 +1,9 @@
 name: Vérification du projet
 
+concurrency:
+  group: kouma-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
