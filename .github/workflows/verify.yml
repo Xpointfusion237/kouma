@@ -24,6 +24,11 @@ jobs:
       - name: Vérifier TypeScript et compiler
         run: npm run build
 
+      - name: Vérifier le manifeste et le service worker PWA
+        run: |
+          node --check public/sw.js
+          node -e "JSON.parse(require('node:fs').readFileSync('public/manifest.webmanifest', 'utf8'))"
+
       - name: Installer Rust stable et la cible WebAssembly
         uses: dtolnay/rust-toolchain@stable
         with:
