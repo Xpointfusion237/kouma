@@ -4,7 +4,7 @@ import java.io.File
 
 /**
  * Déclarations JNI correspondant exactement aux fonctions exportées par native/mls.
- * La bibliothèque sera chargée lorsque le binaire Android kouma_mls sera intégré.
+ * La bibliothèque native kouma_mls est chargée depuis l'APK Android.
  */
 internal object MlsNative {
     init {
