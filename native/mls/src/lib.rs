@@ -99,6 +99,22 @@ impl<P: OpenMlsProvider> MlsEngine<P> {
         Ok(output)
     }
 
+    /// Rejoint un groupe à partir du Welcome MLS chiffré destiné à cet appareil.
+    pub fn join_group_from_welcome(&mut self, welcome_bytes: &[u8]) -> Result<Vec<u8>, String> {
+        let message = MlsMessageIn::tls_deserialize_exact(welcome_bytes).map_err(|e| format!("Welcome MLS invalide: {e}"))?;
+        let welcome = match message.extract() {
+            openmls::prelude::MlsMessageBodyIn::Welcome(welcome) => welcome,
+            _ => return Err("Le paquet reçu ne contient pas un Welcome MLS".to_owned()),
+        };
+        let config = MlsGroupCreateConfig::builder().ciphersuite(KOUMA_CIPHERSUITE).use_ratchet_tree_extension(true).build();
+        let staged = StagedWelcome::new_from_welcome(&self.provider, &config.join_config(), welcome, None)
+            .map_err(|e| format!("Validation du Welcome MLS impossible: {e}"))?;
+        let group = staged.into_group(&self.provider).map_err(|e| format!("Adhésion au groupe MLS impossible: {e}"))?;
+        let group_id = group.group_id().tls_serialize_detached().map_err(|e| format!("Sérialisation du GroupId impossible: {e}"))?;
+        self.active_group = Some(group);
+        Ok(group_id)
+    }
+
     /// Chiffre un message applicatif pour les membres du groupe actif.
     pub fn encrypt_group_message(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, String> {
         let group = self.active_group.as_mut().ok_or_else(|| "Aucun groupe MLS actif".to_owned())?;
