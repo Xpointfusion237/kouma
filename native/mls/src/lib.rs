@@ -322,6 +322,58 @@ mod android_jni {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeCreateGroup(mut env: JNIEnv, _class: JClass, handle: jlong) -> jbyteArray {
+        if handle == 0 { throw_error(&mut env, "Session MLS KOUMA invalide"); return std::ptr::null_mut(); }
+        let engine = unsafe { &mut *(handle as *mut MlsEngine<super::android_storage::AndroidMlsProvider>) };
+        match engine.create_group() {
+            Ok(bytes) => match env.byte_array_from_slice(&bytes) { Ok(array) => array.into_raw(), Err(e) => { throw_error(&mut env, &format!("Retour GroupId impossible: {e}")); std::ptr::null_mut() } },
+            Err(e) => { throw_error(&mut env, &e); std::ptr::null_mut() }
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeLoadGroup(mut env: JNIEnv, _class: JClass, handle: jlong, group_id: JByteArray) {
+        if handle == 0 { throw_error(&mut env, "Session MLS KOUMA invalide"); return; }
+        let bytes = match env.convert_byte_array(&group_id) { Ok(v) => v, Err(e) => { throw_error(&mut env, &format!("Lecture GroupId impossible: {e}")); return; } };
+        let engine = unsafe { &mut *(handle as *mut MlsEngine<super::android_storage::AndroidMlsProvider>) };
+        if let Err(e) = engine.load_group(&bytes) { throw_error(&mut env, &e); }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeAddMember(mut env: JNIEnv, _class: JClass, handle: jlong, key_package: JByteArray) -> jbyteArray {
+        if handle == 0 { throw_error(&mut env, "Session MLS KOUMA invalide"); return std::ptr::null_mut(); }
+        let bytes = match env.convert_byte_array(&key_package) { Ok(v) => v, Err(e) => { throw_error(&mut env, &format!("Lecture KeyPackage impossible: {e}")); return std::ptr::null_mut(); } };
+        let engine = unsafe { &mut *(handle as *mut MlsEngine<super::android_storage::AndroidMlsProvider>) };
+        match engine.add_member(&bytes) {
+            Ok(v) => match env.byte_array_from_slice(&v) { Ok(a) => a.into_raw(), Err(e) => { throw_error(&mut env, &format!("Retour Commit/Welcome impossible: {e}")); std::ptr::null_mut() } },
+            Err(e) => { throw_error(&mut env, &e); std::ptr::null_mut() }
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeEncryptGroupMessage(mut env: JNIEnv, _class: JClass, handle: jlong, plaintext: JByteArray) -> jbyteArray {
+        if handle == 0 { throw_error(&mut env, "Session MLS KOUMA invalide"); return std::ptr::null_mut(); }
+        let bytes = match env.convert_byte_array(&plaintext) { Ok(v) => v, Err(e) => { throw_error(&mut env, &format!("Lecture du message impossible: {e}")); return std::ptr::null_mut(); } };
+        let engine = unsafe { &mut *(handle as *mut MlsEngine<super::android_storage::AndroidMlsProvider>) };
+        match engine.encrypt_group_message(&bytes) {
+            Ok(v) => match env.byte_array_from_slice(&v) { Ok(a) => a.into_raw(), Err(e) => { throw_error(&mut env, &format!("Retour message chiffré impossible: {e}")); std::ptr::null_mut() } },
+            Err(e) => { throw_error(&mut env, &e); std::ptr::null_mut() }
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeProcessGroupMessage(mut env: JNIEnv, _class: JClass, handle: jlong, message: JByteArray) -> jbyteArray {
+        if handle == 0 { throw_error(&mut env, "Session MLS KOUMA invalide"); return std::ptr::null_mut(); }
+        let bytes = match env.convert_byte_array(&message) { Ok(v) => v, Err(e) => { throw_error(&mut env, &format!("Lecture du message MLS impossible: {e}")); return std::ptr::null_mut(); } };
+        let engine = unsafe { &mut *(handle as *mut MlsEngine<super::android_storage::AndroidMlsProvider>) };
+        match engine.process_group_message(&bytes) {
+            Ok(Some(v)) => match env.byte_array_from_slice(&v) { Ok(a) => a.into_raw(), Err(e) => { throw_error(&mut env, &format!("Retour texte déchiffré impossible: {e}")); std::ptr::null_mut() } },
+            Ok(None) => std::ptr::null_mut(),
+            Err(e) => { throw_error(&mut env, &e); std::ptr::null_mut() }
+        }
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeDestroy(
         _env: JNIEnv,
         _class: JClass,
