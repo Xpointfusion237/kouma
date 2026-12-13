@@ -356,6 +356,17 @@ mod android_jni {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeJoinGroup(mut env: JNIEnv, _class: JClass, handle: jlong, welcome: JByteArray) -> jbyteArray {
+        if handle == 0 { throw_error(&mut env, "Session MLS KOUMA invalide"); return std::ptr::null_mut(); }
+        let bytes = match env.convert_byte_array(&welcome) { Ok(v) => v, Err(e) => { throw_error(&mut env, &format!("Lecture Welcome impossible: {e}")); return std::ptr::null_mut(); } };
+        let engine = unsafe { &mut *(handle as *mut MlsEngine<super::android_storage::AndroidMlsProvider>) };
+        match engine.join_group_from_welcome(&bytes) {
+            Ok(v) => match env.byte_array_from_slice(&v) { Ok(a) => a.into_raw(), Err(e) => { throw_error(&mut env, &format!("Retour GroupId impossible: {e}")); std::ptr::null_mut() } },
+            Err(e) => { throw_error(&mut env, &e); std::ptr::null_mut() }
+        }
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeAddMember(mut env: JNIEnv, _class: JClass, handle: jlong, key_package: JByteArray) -> jbyteArray {
         if handle == 0 { throw_error(&mut env, "Session MLS KOUMA invalide"); return std::ptr::null_mut(); }
         let bytes = match env.convert_byte_array(&key_package) { Ok(v) => v, Err(e) => { throw_error(&mut env, &format!("Lecture KeyPackage impossible: {e}")); return std::ptr::null_mut(); } };
