@@ -7,7 +7,8 @@
 - JavaScript et DOM Storage sont activés pour React ; accès aux fichiers locaux et contenu mixte désactivés.
 - La navigation interne est limitée à l'origine HTTPS `kouma.pages.dev`. Les liens HTTPS externes, e-mail et téléphone sont remis au système.
 - Aucun pont JavaScript natif n'est exposé à la page pour le moment. Le moteur MLS Android n'est donc pas encore appelé par l'interface React.
-- Les permissions micro/caméra, Bluetooth, Wi-Fi Direct et localisation ne sont pas encore intégrées à cet hôte.
+- Les demandes micro/caméra sont limitées à l'origine KOUMA et passent par les permissions Android runtime.
+- Bluetooth, Wi-Fi Direct et localisation ne sont pas encore intégrés à cet hôte.
 
 ## Mode hors connexion
 
