@@ -13,6 +13,7 @@ internal object MlsNative {
 
     external fun nativeCreate(identity: String, databasePath: String, dataKey: ByteArray): Long
     external fun nativeCreateKeyPackage(handle: Long): ByteArray
+    external fun nativeSignerPublicKey(handle: Long): ByteArray
     external fun nativeCiphersuiteName(handle: Long): String
     external fun nativeDestroy(handle: Long)
 }
@@ -32,6 +33,12 @@ class MlsSession private constructor(
             checkOpen()
             return MlsNative.nativeCiphersuiteName(nativeHandle)
         }
+
+    @Synchronized
+    internal fun signerPublicKey(): ByteArray {
+        checkOpen()
+        return MlsNative.nativeSignerPublicKey(nativeHandle)
+    }
 
     @Synchronized
     fun createPublicKeyPackage(): ByteArray {
