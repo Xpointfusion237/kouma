@@ -7,12 +7,12 @@
 use openmls::{
     credentials::{BasicCredential, CredentialWithKey},
     key_packages::KeyPackage,
-    prelude::{Ciphersuite, SignatureScheme},
+    prelude::{Ciphersuite, MlsGroup, MlsGroupCreateConfig, MlsMessageIn, ProcessedMessageContent, SignatureScheme},
 };
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_rust_crypto::OpenMlsRustCrypto;
 use openmls::prelude::OpenMlsProvider;
-use tls_codec::Serialize;
+use tls_codec::{Deserialize, Serialize};
 
 /// Profil cryptographique unique initial de KOUMA (RFC 9420).
 pub const KOUMA_CIPHERSUITE: Ciphersuite =
@@ -26,6 +26,7 @@ pub struct MlsEngine<P = OpenMlsRustCrypto> {
     provider: P,
     signer: SignatureKeyPair,
     credential: CredentialWithKey,
+    active_group: Option<MlsGroup>,
 }
 
 impl MlsEngine<OpenMlsRustCrypto> {
@@ -54,7 +55,7 @@ impl<P: OpenMlsProvider> MlsEngine<P> {
             credential: credential.into(),
             signature_key: signer.public().into(),
         };
-        Ok(Self { provider, signer, credential })
+        Ok(Self { provider, signer, credential, active_group: None })
     }
 
     pub fn create_key_package(&self) -> Result<Vec<u8>, String> {
@@ -63,6 +64,61 @@ impl<P: OpenMlsProvider> MlsEngine<P> {
             .map_err(|error| format!("Création du KeyPackage impossible: {error}"))?;
         bundle.key_package().tls_serialize_detached()
             .map_err(|error| format!("Sérialisation du KeyPackage impossible: {error}"))
+    }
+
+    /// Crée un groupe MLS persistant dans le fournisseur local.
+    pub fn create_group(&mut self) -> Result<Vec<u8>, String> {
+        let config = MlsGroupCreateConfig::builder().ciphersuite(KOUMA_CIPHERSUITE).use_ratchet_tree_extension(true).build();
+        let group = MlsGroup::new(&self.provider, &self.signer, &config, self.credential.clone()).map_err(|e| format!("Création du groupe MLS impossible: {e}"))?;
+        let group_id = group.group_id().tls_serialize_detached().map_err(|e| format!("Sérialisation du GroupId impossible: {e}"))?;
+        self.active_group = Some(group);
+        Ok(group_id)
+    }
+
+    /// Recharge un groupe déjà persisté dans le stockage MLS chiffré.
+    pub fn load_group(&mut self, group_id_bytes: &[u8]) -> Result<(), String> {
+        let group_id = openmls::prelude::GroupId::tls_deserialize_exact(group_id_bytes).map_err(|e| format!("Identifiant de groupe MLS invalide: {e}"))?;
+        let group = MlsGroup::load(self.provider.storage(), &group_id).map_err(|e| format!("Lecture du groupe MLS impossible: {e}"))?.ok_or_else(|| "Groupe MLS introuvable dans le stockage local".to_owned())?;
+        self.active_group = Some(group);
+        Ok(())
+    }
+
+    /// Ajoute un membre depuis son KeyPackage public signé. Sortie KMG1 = Commit + Welcome.
+    pub fn add_member(&mut self, key_package_bytes: &[u8]) -> Result<Vec<u8>, String> {
+        let key_package = KeyPackage::tls_deserialize_exact(key_package_bytes).map_err(|e| format!("KeyPackage du membre invalide: {e}"))?;
+        let group = self.active_group.as_mut().ok_or_else(|| "Aucun groupe MLS actif".to_owned())?;
+        let (commit, welcome, _group_info) = group.add_members(&self.provider, &self.signer, std::slice::from_ref(&key_package)).map_err(|e| format!("Ajout du membre MLS impossible: {e}"))?;
+        group.merge_pending_commit(&self.provider).map_err(|e| format!("Validation du commit MLS impossible: {e}"))?;
+        let commit = commit.tls_serialize_detached().map_err(|e| format!("Sérialisation du commit MLS impossible: {e}"))?;
+        let welcome = welcome.tls_serialize_detached().map_err(|e| format!("Sérialisation du Welcome MLS impossible: {e}"))?;
+        let commit_len: u32 = commit.len().try_into().map_err(|_| "Commit MLS trop volumineux".to_owned())?;
+        let welcome_len: u32 = welcome.len().try_into().map_err(|_| "Welcome MLS trop volumineux".to_owned())?;
+        let mut output = Vec::with_capacity(8 + commit.len() + welcome.len());
+        output.extend_from_slice(b"KMG1"); output.extend_from_slice(&commit_len.to_be_bytes()); output.extend_from_slice(&commit);
+        output.extend_from_slice(&welcome_len.to_be_bytes()); output.extend_from_slice(&welcome);
+        Ok(output)
+    }
+
+    /// Chiffre un message applicatif pour les membres du groupe actif.
+    pub fn encrypt_group_message(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, String> {
+        let group = self.active_group.as_mut().ok_or_else(|| "Aucun groupe MLS actif".to_owned())?;
+        let message = group.create_message(&self.provider, &self.signer, plaintext).map_err(|e| format!("Chiffrement du message MLS impossible: {e}"))?;
+        message.tls_serialize_detached().map_err(|e| format!("Sérialisation du message MLS impossible: {e}"))
+    }
+
+    /// Traite un message MLS reçu, fusionne les commits valides et restitue le texte déchiffré.
+    pub fn process_group_message(&mut self, message_bytes: &[u8]) -> Result<Option<Vec<u8>>, String> {
+        let message = MlsMessageIn::tls_deserialize_exact(message_bytes).map_err(|e| format!("Message MLS reçu invalide: {e}"))?;
+        let protocol_message = message.try_into_protocol_message().map_err(|e| format!("Message MLS non protocolaire: {e}"))?;
+        let group = self.active_group.as_mut().ok_or_else(|| "Aucun groupe MLS actif".to_owned())?;
+        let processed = group.process_message(&self.provider, protocol_message).map_err(|e| format!("Validation/déchiffrement MLS impossible: {e}"))?;
+        match processed.into_content() {
+            ProcessedMessageContent::ApplicationMessage(message) => Ok(Some(message.into_bytes())),
+            ProcessedMessageContent::StagedCommit(staged) => { group.merge_staged_commit(&self.provider, *staged).map_err(|e| format!("Fusion du commit reçu impossible: {e}"))?; Ok(None) }
+            ProcessedMessageContent::ProposalMessage(_) => Ok(None),
+            ProcessedMessageContent::ExternalJoinProposalMessage(_) => Ok(None),
+            ProcessedMessageContent::OwnPendingCommitMessage => { group.merge_pending_commit(&self.provider).map_err(|e| format!("Fusion du commit local impossible: {e}"))?; Ok(None) }
+        }
     }
 
     pub const fn ciphersuite_name(&self) -> &'static str {
