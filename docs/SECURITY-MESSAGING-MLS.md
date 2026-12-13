@@ -1,6 +1,6 @@
 # KOUMA — Architecture de la messagerie MLS
 
-Statut : moteur OpenMLS et échange automatisé Alice–Bob validés en mémoire. Le fournisseur Android SQLite chiffré, le coffre Android Keystore et la restauration de la clé de signature sont maintenant raccordés dans le code. Leur compilation Android et les tests instrumentés restent à valider ; aucun test sur appareil réel ni échange MLS Android complet n'est encore confirmé.
+Statut : moteur OpenMLS et échange Alice–Bob en mémoire validés. Le fournisseur Android SQLite chiffré, le coffre Android Keystore et une première API native de cycle de vie des groupes sont raccordés dans le code : création/reprise, invitation, adhésion par Welcome, chiffrement et traitement des messages. Les tests instrumentés couvrent maintenant un échange entre deux identités Android après redémarrage ; leur exécution CI reste à confirmer. Aucun test sur appareil réel n'est encore confirmé.
 
 ## Objectif
 
@@ -11,7 +11,7 @@ Mettre en place une messagerie privée et de groupe avec chiffrement de bout en 
 - OpenMLS Rust, version actuellement verrouillée à 0.9.2.
 - Ciphersuite : `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519`.
 - WebAssembly : fonctionnalité `js` activée pour l'aléatoire sécurisé et l'horloge du navigateur.
-- Android : même moteur Rust, intégré nativement ; ne pas remplacer MLS par un chiffrement maison.
+- Android : même moteur Rust, intégré nativement ; JNI expose désormais le cycle de vie initial des groupes et des messages. Ne pas remplacer MLS par un chiffrement maison.
 - Les versions OpenMLS et des dépendances doivent rester alignées entre WebAssembly et Android.
 
 La CI du dépôt compile le moteur natif et WebAssembly. Elle exécute également un test automatisé dans lequel Alice crée un groupe, ajoute Bob, puis lui envoie un message MLS chiffré que Bob déchiffre. Ce test est réussi dans le workflow GitHub du 12 décembre 2026. Il ne constitue pas encore une validation sur navigateurs ou appareils Android réels.
@@ -52,8 +52,8 @@ La présence de ces tables et de politiques RLS ne prouve pas que le protocole M
 ## Étapes d'intégration
 
 1. Créer le crate Rust commun et verrouiller les versions de dépendances. **Fait.**
-2. Exposer une API étroite au navigateur via wasm-bindgen et à Android via une interface native. **Binding WASM initial limité à la création de KeyPackages ; API Android complète à faire.**
-3. Implémenter l'enregistrement d'appareil, la création/reprise de groupe, l'ajout d'un membre, l'envoi et la réception MLS. **Test automatisé Alice–Bob réussi ; API applicative complète à faire.**
+2. Exposer une API étroite au navigateur via wasm-bindgen et à Android via une interface native. **Binding WASM initial limité à la création de KeyPackages ; API Android initiale de groupes/messages ajoutée dans le code, validation CI en attente.**
+3. Implémenter l'enregistrement d'appareil, la création/reprise de groupe, l'ajout d'un membre, l'envoi et la réception MLS. **API Rust/JNI/Kotlin initiale ajoutée ; test Rust via cette API et test instrumenté Android à deux identités ajoutés, validation CI en attente. L'enregistrement d'appareil et le raccordement Supabase restent à faire.**
 4. Persister l'état MLS localement de manière chiffrée et résistante aux interruptions. **Fournisseur Android SQLite + codec AEAD raccordés dans le code ; tests CI et appareil réel encore à valider. Le moteur WebAssembly reste en mémoire.**
 5. Raccorder les enveloppes chiffrées aux tables Supabase sans jamais y envoyer le texte clair. **À faire.**
 6. Ajouter tests de vecteurs, multi-appareils, retrait de membre, restauration, redémarrage et tests sur Android réel. **À faire.**
@@ -77,5 +77,5 @@ La présence de ces tables et de politiques RLS ne prouve pas que le protocole M
 - Échange de message chiffré entre deux membres indépendants testé avec succès.
 - CI GitHub : compilation web/TypeScript, tests Rust et compilation WebAssembly réussis.
 - Le moteur Android utilise `MlsEngine::new_android` et `AndroidMlsProvider`; le moteur mémoire `MlsEngine::new` reste réservé au WebAssembly et aux tests.
-- Le test Android instrumenté de réouverture vérifie la persistance de la clé de signature et l'absence de l'identité en clair dans le fichier SQLite ; son exécution reste à valider.
+- Les tests Android instrumentés vérifient la restauration de la clé de signature et du groupe, puis un échange chiffré entre deux identités Android après redémarrage ; leur exécution reste à valider.
 - Aucune intégration Supabase MLS de bout en bout, aucun échange de groupe Android complet et aucune messagerie E2EE de production ne sont encore validés.
