@@ -84,8 +84,11 @@ jobs:
       - name: Vérifier la présence de la bibliothèque JNI
         run: test -s android/app/src/main/jniLibs/arm64-v8a/libkouma_mls.so
 
-      - name: Compiler l'application Android
-        run: gradle -p android :app:assembleDebug
+      - name: Compiler l'application Android et ses tests instrumentés
+        run: gradle -p android :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Vérifier le paquet de tests Android
+        run: test -s android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
       - name: Vérifier que le moteur MLS est embarqué dans l'APK
         run: |
