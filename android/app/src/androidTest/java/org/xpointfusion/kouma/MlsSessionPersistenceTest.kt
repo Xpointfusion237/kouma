@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.charset.StandardCharsets
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,7 +44,7 @@ class MlsSessionPersistenceTest {
         val aliceAfterRestart = MlsSession.create("kouma-e2e-alice", aliceDirectory)
         aliceAfterRestart.loadGroup(groupId)
         val decrypted = aliceAfterRestart.processMessage(encrypted)
-        assertArrayEquals(plaintext, decrypted)
+        assertArrayEquals(plaintext, decrypted ?: error("Le message applicatif MLS n'a pas été déchiffré."))
         aliceAfterRestart.close()
 
         bobDirectory.deleteRecursively()
