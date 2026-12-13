@@ -76,18 +76,26 @@ impl MlsEngine<android_storage::AndroidMlsProvider> {
         android_storage::initialize_storage_key(data_key)?;
         let provider = android_storage::AndroidMlsProvider::open(database_path)?;
         let public_key_path = database_path.with_extension("signing-key.pub");
+        let identity_fingerprint = sha2::Sha256::digest(identity);
         let signer = if public_key_path.exists() {
-            let public_key = std::fs::read(&public_key_path)
+            let metadata = std::fs::read(&public_key_path)
                 .map_err(|error| format!("Lecture de l'identité cryptographique impossible: {error}"))?;
-            SignatureKeyPair::read(provider.storage(), &public_key, SignatureScheme::ED25519)
+            if metadata.len() != 64 || metadata[..32] != identity_fingerprint[..] {
+                return Err("Cette base MLS est déjà liée à une autre identité ; ouverture refusée".to_owned());
+            }
+            let public_key = &metadata[32..];
+            SignatureKeyPair::read(provider.storage(), public_key, SignatureScheme::ED25519)
                 .ok_or_else(|| "La clé privée MLS enregistrée est absente ou illisible ; ouverture refusée".to_owned())?
         } else {
             let signer = SignatureKeyPair::new(SignatureScheme::ED25519)
                 .map_err(|error| format!("Génération de la clé de signature impossible: {error}"))?;
             signer.store(provider.storage())
                 .map_err(|error| format!("Persistance de la clé de signature impossible: {error}"))?;
+            let mut metadata = Vec::with_capacity(64);
+            metadata.extend_from_slice(&identity_fingerprint);
+            metadata.extend_from_slice(signer.public());
             let temporary_path = public_key_path.with_extension("pub.tmp");
-            std::fs::write(&temporary_path, signer.public())
+            std::fs::write(&temporary_path, &metadata)
                 .map_err(|error| format!("Écriture de la référence publique impossible: {error}"))?;
             std::fs::rename(&temporary_path, &public_key_path)
                 .map_err(|error| format!("Validation de la référence publique impossible: {error}"))?;
