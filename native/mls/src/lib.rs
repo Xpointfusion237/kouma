@@ -436,6 +436,30 @@ mod tests {
         );
     }
 
+    #[test]
+    fn engine_api_invites_member_and_exchanges_encrypted_messages() {
+        let mut alice = MlsEngine::new(b"kouma-engine-alice").expect("Alice identity");
+        let mut bob = MlsEngine::new(b"kouma-engine-bob").expect("Bob identity");
+        let bob_key_package = bob.create_key_package().expect("Bob public KeyPackage");
+        let group_id = alice.create_group().expect("Alice creates persistent group");
+        assert!(!group_id.is_empty());
+
+        let invitation = alice.add_member(&bob_key_package).expect("Alice adds Bob");
+        assert!(invitation.starts_with(b"KMG1"));
+        let commit_len = u32::from_be_bytes(invitation[4..8].try_into().expect("commit length")) as usize;
+        let welcome_offset = 8 + commit_len;
+        let welcome_len = u32::from_be_bytes(invitation[welcome_offset..welcome_offset + 4].try_into().expect("welcome length")) as usize;
+        let welcome = &invitation[welcome_offset + 4..welcome_offset + 4 + welcome_len];
+        assert_eq!(welcome_offset + 4 + welcome_len, invitation.len());
+        bob.join_group_from_welcome(welcome).expect("Bob joins via Welcome");
+
+        let from_alice = alice.encrypt_group_message(b"message secret Alice vers Bob").expect("Alice encrypts");
+        assert_eq!(bob.process_group_message(&from_alice).expect("Bob decrypts").expect("application payload"), b"message secret Alice vers Bob");
+
+        let from_bob = bob.encrypt_group_message(b"reponse secrete Bob vers Alice").expect("Bob encrypts");
+        assert_eq!(alice.process_group_message(&from_bob).expect("Alice decrypts").expect("application payload"), b"reponse secrete Bob vers Alice");
+    }
+
     /// Vérifie un vrai échange MLS entre deux moteurs indépendants.
     /// Le test utilise le stockage mémoire uniquement : il ne valide pas encore
     /// la persistance sur disque ou dans IndexedDB.
