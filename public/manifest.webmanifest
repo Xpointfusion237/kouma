@@ -1,0 +1,12 @@
+{
+  "name": "KOUMA — La parole qui circule",
+  "short_name": "KOUMA",
+  "description": "Connecter les personnes, même sans Internet.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F3F4F6",
+  "theme_color": "#1A4D8F"
+}
