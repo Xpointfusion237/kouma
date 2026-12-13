@@ -44,6 +44,9 @@ internal class AndroidDataKeyVault(private val privateDirectory: File) {
         if (wrapped.exists()) {
             return unwrap(wrappedKeyFile.readFully())
         }
+        if (File(privateDirectory, "kouma-mls.sqlite").exists()) {
+            throw IOException("La base MLS existe mais l'enveloppe de sa clé manque ; ouverture refusée.")
+        }
 
         val dataKey = ByteArray(32)
         java.security.SecureRandom().nextBytes(dataKey)
