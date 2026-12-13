@@ -78,8 +78,11 @@ impl MlsEngine<android_storage::AndroidMlsProvider> {
             return Err("L'identité doit contenir entre 1 et 256 octets".to_owned());
         }
         android_storage::initialize_storage_key(data_key)?;
-        let provider = android_storage::AndroidMlsProvider::open(database_path)?;
         let public_key_path = database_path.with_extension("signing-key.pub");
+        if database_path.exists() && !public_key_path.exists() {
+            return Err("La base MLS existe mais sa référence de clé manque ; ouverture refusée".to_owned());
+        }
+        let provider = android_storage::AndroidMlsProvider::open(database_path)?;
         let identity_fingerprint = sha2::Sha256::digest(identity);
         let signer = if public_key_path.exists() {
             let metadata = std::fs::read(&public_key_path)
