@@ -14,7 +14,7 @@ use sha2::Sha256;
 use std::{
     io::{Error, ErrorKind},
     path::Path,
-    sync::OnceLock,
+    sync::{Mutex, OnceLock},
 };
 use zeroize::Zeroizing;
 
@@ -24,29 +24,62 @@ const FORMAT_VERSION: u8 = 1;
 const NONCE_BYTES: usize = 12;
 const TAG_BYTES: usize = 16;
 
-static STORAGE_KEY: OnceLock<Zeroizing<[u8; 32]>> = OnceLock::new();
+#[derive(Default)]
+struct StorageKeyState {
+    key: Option<Zeroizing<[u8; 32]>>,
+    active_providers: usize,
+}
 
-/// Initialise la clé une seule fois par processus. Une seconde clé différente
-/// est refusée : elle pourrait rendre une base existante irrécupérable.
-pub fn initialize_storage_key(bytes: &[u8]) -> Result<(), String> {
+static STORAGE_KEY: OnceLock<Mutex<StorageKeyState>> = OnceLock::new();
+
+fn storage_state() -> &'static Mutex<StorageKeyState> {
+    STORAGE_KEY.get_or_init(|| Mutex::new(StorageKeyState::default()))
+}
+
+/// Réserve la DEK pour la durée de vie d'un fournisseur SQLite.
+/// Plusieurs sessions peuvent partager la même clé ; une autre clé est refusée
+/// tant qu'une base reste ouverte. La clé mémoire est effacée à la dernière fermeture.
+fn reserve_storage_key(bytes: &[u8]) -> Result<(), String> {
     let key: [u8; 32] = bytes
         .try_into()
         .map_err(|_| "La clé de stockage MLS doit faire exactement 32 octets".to_owned())?;
     let candidate = Zeroizing::new(key);
+    let mut state = storage_state()
+        .lock()
+        .map_err(|_| "Verrou de clé MLS indisponible".to_owned())?;
 
-    match STORAGE_KEY.set(candidate) {
-        Ok(()) => Ok(()),
-        Err(candidate) => match STORAGE_KEY.get() {
-            Some(existing) if existing.as_ref() == candidate.as_ref() => Ok(()),
-            _ => Err("Une autre clé MLS est déjà chargée dans ce processus".to_owned()),
-        },
+    if state.active_providers > 0 {
+        if state.key.as_ref().is_some_and(|existing| existing.as_ref() == candidate.as_ref()) {
+            state.active_providers += 1;
+            return Ok(());
+        }
+        return Err("Fermez la session MLS active avant d'ouvrir une autre identité".to_owned());
+    }
+
+    state.key = Some(candidate);
+    state.active_providers = 1;
+    Ok(())
+}
+
+fn release_storage_key() {
+    let mut state = match storage_state().lock() {
+        Ok(state) => state,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    state.active_providers = state.active_providers.saturating_sub(1);
+    if state.active_providers == 0 {
+        state.key.take();
     }
 }
 
-fn storage_key() -> Result<&'static [u8; 32], Error> {
-    STORAGE_KEY
-        .get()
-        .map(|key| &**key)
+fn storage_key() -> Result<Zeroizing<[u8; 32]>, Error> {
+    let state = storage_state()
+        .lock()
+        .map_err(|_| Error::new(ErrorKind::Other, "Verrou de clé MLS indisponible"))?;
+    state
+        .key
+        .as_ref()
+        .map(|key| Zeroizing::new(**key))
         .ok_or_else(|| Error::new(ErrorKind::PermissionDenied, "Clé MLS non initialisée"))
 }
 
@@ -84,7 +117,7 @@ impl Codec for EncryptedCodec {
         let canonical_type = canonical_type_name::<T>();
         let type_name = canonical_type.as_bytes();
 
-        let mut encryption_mac = <HmacSha256 as HmacKeyInit>::new_from_slice(master)
+        let mut encryption_mac = <HmacSha256 as HmacKeyInit>::new_from_slice(&master[..])
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
         encryption_mac.update(b"KOUMA-MLS-DB-ENC-v1");
         let encryption_key = Zeroizing::new(encryption_mac.finalize().into_bytes().to_vec());
@@ -158,22 +191,21 @@ pub struct AndroidMlsProvider {
 }
 
 impl AndroidMlsProvider {
-    pub fn open(database_path: &Path) -> Result<Self, String> {
-        if STORAGE_KEY.get().is_none() {
-            return Err("Le coffre Android Keystore doit être ouvert avant SQLite".to_owned());
+    pub fn open(database_path: &Path, data_key: &[u8]) -> Result<Self, String> {
+        reserve_storage_key(data_key)?;
+        let result = (|| {
+            let connection = Connection::open(database_path)
+                .map_err(|error| format!("Ouverture de la base MLS impossible: {error}"))?;
+            let mut storage = SqliteStorageProvider::<EncryptedCodec, Connection>::new(connection);
+            storage
+                .run_migrations()
+                .map_err(|error| format!("Initialisation SQLite MLS impossible: {error}"))?;
+            Ok(Self { crypto: RustCrypto::default(), storage })
+        })();
+        if result.is_err() {
+            release_storage_key();
         }
-
-        let connection = Connection::open(database_path)
-            .map_err(|error| format!("Ouverture de la base MLS impossible: {error}"))?;
-        let mut storage = SqliteStorageProvider::<EncryptedCodec, Connection>::new(connection);
-        storage
-            .run_migrations()
-            .map_err(|error| format!("Initialisation SQLite MLS impossible: {error}"))?;
-
-        Ok(Self {
-            crypto: RustCrypto::default(),
-            storage,
-        })
+        result
     }
 }
 
@@ -192,5 +224,11 @@ impl OpenMlsProvider for AndroidMlsProvider {
 
     fn rand(&self) -> &Self::RandProvider {
         &self.crypto
+    }
+}
+
+impl Drop for AndroidMlsProvider {
+    fn drop(&mut self) {
+        release_storage_key();
     }
 }
