@@ -73,6 +73,7 @@ impl<P: OpenMlsProvider> MlsEngine<P> {
 #[cfg(target_os = "android")]
 impl MlsEngine<android_storage::AndroidMlsProvider> {
     pub fn new_android(identity: &[u8], database_path: &std::path::Path, data_key: &[u8]) -> Result<Self, String> {
+        use sha2::Digest;
         android_storage::initialize_storage_key(data_key)?;
         let provider = android_storage::AndroidMlsProvider::open(database_path)?;
         let public_key_path = database_path.with_extension("signing-key.pub");
