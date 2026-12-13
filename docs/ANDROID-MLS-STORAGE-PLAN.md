@@ -1,6 +1,6 @@
 # KOUMA — Plan d'intégration Android du stockage MLS
 
-Statut : hôte Android, pont JNI, coffre Android Keystore, fournisseur SQLite OpenMLS et codec AEAD sont raccordés dans le code. La persistance de la clé de signature est restaurée à la réouverture et un test instrumenté couvre ce parcours. La validation CI de la compilation Android et l'exécution des tests instrumentés restent à obtenir ; aucune validation sur Samsung A11 n'a encore été réalisée.
+Statut : hôte Android, pont JNI, coffre Android Keystore, fournisseur SQLite OpenMLS et codec AEAD sont raccordés dans le code. L'API Android expose maintenant la création/reprise de groupes MLS, l'ajout d'un membre, l'adhésion par Welcome, le chiffrement et le traitement des messages. Des tests instrumentés couvrent la restauration de groupe et un échange entre deux identités Android après redémarrage. Ces nouveaux tests attendent leur validation CI ; aucun essai sur Samsung A11 n'a encore été réalisé.
 
 ## Constat du dépôt
 
@@ -21,7 +21,7 @@ Le dépôt contient l'application web React/Vite, le crate Rust `native/mls`, un
 ### A. Hôte Android natif — réalisé
 
 - Projet Gradle/Kotlin séparé du build web Cloudflare ; identifiant `org.xpointfusion.kouma`.
-- Pont JNI limité à l'ouverture/fermeture, la création du KeyPackage public et la lecture de la clé publique de signature pour les tests.
+- Pont JNI : ouverture/fermeture, KeyPackage public, création/reprise de groupe, ajout de membre, adhésion par Welcome, chiffrement/déchiffrement et lecture de la clé publique de signature.
 - Les handles JNI pointent vers le type de moteur Android persistant, pas vers le moteur mémoire.
 - Les clés privées et secrets MLS ne sont jamais exposés à Kotlin.
 
@@ -43,9 +43,9 @@ Le dépôt contient l'application web React/Vite, le crate Rust `native/mls`, un
 
 ## Tests obligatoires avant activation
 
-- Tests instrumentés ajoutés : stabilité de la DEK entre instances du coffre, effacement du tableau temporaire, rejet d'une enveloppe altérée, réouverture du moteur avec la même clé de signature et vérification de l'absence de l'identité en clair dans le fichier SQLite.
+- Tests instrumentés ajoutés : stabilité de la DEK, effacement du tableau temporaire, rejet d'une enveloppe altérée, restauration de la clé de signature et du groupe après réouverture, puis échange chiffré entre deux identités Android distinctes après redémarrage. Exécution CI encore en attente.
 - La CI compile l'APK et le paquet AndroidTest ; elle ne prouve pas encore l'exécution des tests instrumentés.
-- À exécuter : restauration d'un groupe et de son epoch après redémarrage, corruption d'une valeur SQLite, écritures interrompues et inspection des fichiers temporaires.
+- À exécuter : corruption d'une valeur SQLite, écritures interrompues, inspection des fichiers temporaires et validation sur appareil Android réel.
 - Tests finaux sur appareil Android réel, notamment Samsung A11.
 
 ## Garde-fous
