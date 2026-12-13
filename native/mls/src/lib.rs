@@ -74,6 +74,9 @@ impl<P: OpenMlsProvider> MlsEngine<P> {
 impl MlsEngine<android_storage::AndroidMlsProvider> {
     pub fn new_android(identity: &[u8], database_path: &std::path::Path, data_key: &[u8]) -> Result<Self, String> {
         use sha2::Digest;
+        if identity.is_empty() || identity.len() > MAX_IDENTITY_BYTES {
+            return Err("L'identité doit contenir entre 1 et 256 octets".to_owned());
+        }
         android_storage::initialize_storage_key(data_key)?;
         let provider = android_storage::AndroidMlsProvider::open(database_path)?;
         let public_key_path = database_path.with_extension("signing-key.pub");
