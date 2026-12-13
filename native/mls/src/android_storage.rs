@@ -87,9 +87,9 @@ impl Codec for EncryptedCodec {
         let mut encryption_mac = <HmacSha256 as HmacKeyInit>::new_from_slice(master)
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
         encryption_mac.update(b"KOUMA-MLS-DB-ENC-v1");
-        let encryption_key = Zeroizing::new(encryption_mac.finalize().into_bytes());
+        let encryption_key = Zeroizing::new(encryption_mac.finalize().into_bytes().to_vec());
 
-        let mut nonce_mac = <HmacSha256 as Mac>::new_from_slice(master)
+        let mut nonce_mac = <HmacSha256 as HmacKeyInit>::new_from_slice(master)
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
         nonce_mac.update(b"KOUMA-MLS-DB-NONCE-v1");
         nonce_mac.update(&(type_name.len() as u64).to_be_bytes());
@@ -98,7 +98,7 @@ impl Codec for EncryptedCodec {
         let nonce_digest = nonce_mac.finalize().into_bytes();
         let nonce = Nonce::from_slice(&nonce_digest[..NONCE_BYTES]);
 
-        let cipher = Aes256Gcm::new_from_slice(&encryption_key)
+        let cipher = Aes256Gcm::new_from_slice(encryption_key.as_slice())
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé AES invalide"))?;
         let ciphertext = cipher
             .encrypt(nonce, plaintext.as_ref())
@@ -120,7 +120,7 @@ impl Codec for EncryptedCodec {
         let canonical_type = canonical_type_name::<T>();
         let type_name = canonical_type.as_bytes();
 
-        let mut encryption_mac = <HmacSha256 as Mac>::new_from_slice(master)
+        let mut encryption_mac = <HmacSha256 as HmacKeyInit>::new_from_slice(master)
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
         encryption_mac.update(b"KOUMA-MLS-DB-ENC-v1");
         let encryption_key = Zeroizing::new(encryption_mac.finalize().into_bytes());
@@ -135,7 +135,7 @@ impl Codec for EncryptedCodec {
                 .map_err(|_| Error::new(ErrorKind::PermissionDenied, "Authentification du stockage MLS refusée"))?,
         );
 
-        let mut nonce_mac = <HmacSha256 as Mac>::new_from_slice(master)
+        let mut nonce_mac = <HmacSha256 as HmacKeyInit>::new_from_slice(master)
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
         nonce_mac.update(b"KOUMA-MLS-DB-NONCE-v1");
         nonce_mac.update(&(type_name.len() as u64).to_be_bytes());
