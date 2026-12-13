@@ -184,8 +184,8 @@ export default function App() {
     setError("");
     setNotice("");
     try {
-      const normalizedPhone = phone.replace(/[\\s().-]/g, "");
-      if (authMode !== "reset" && authMethod === "phone" && !/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+      const normalizedPhone = phone.replace(/[\s().-]/g, "");
+      if (authMode !== "reset" && authMethod === "phone" && !/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
         throw new Error("Saisissez le numéro au format international, par exemple +2250700000000.");
       }
 
@@ -247,7 +247,7 @@ export default function App() {
 
   async function handleResendPhoneOtp() {
     if (!supabase || busy || authMode !== "signup" || authMethod !== "phone" || !phoneOtpSent) return;
-    const normalizedPhone = phone.replace(/[\\s().-]/g, "");
+    const normalizedPhone = phone.replace(/[\s().-]/g, "");
     setBusy(true);
     setError("");
     setNotice("");
@@ -323,7 +323,7 @@ export default function App() {
             {authMode === "signup" && authMethod === "phone" && phoneOtpSent && (
               <>
                 <label>Code reçu par SMS
-                  <span className="auth-input"><Phone size={17} /><input type="text" inputMode="numeric" autoComplete="one-time-code" value={phoneOtp} onChange={e => setPhoneOtp(e.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="Code à 6 chiffres" minLength={6} maxLength={6} required /></span>
+                  <span className="auth-input"><Phone size={17} /><input type="text" inputMode="numeric" autoComplete="one-time-code" value={phoneOtp} onChange={e => setPhoneOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Code à 6 chiffres" minLength={6} maxLength={6} required /></span>
                 </label>
                 <div className="auth-links">
                   <button type="button" onClick={handleResendPhoneOtp} disabled={busy}>Renvoyer le code SMS</button>
