@@ -1,6 +1,6 @@
 # KOUMA — Architecture de la messagerie MLS
 
-Statut : moteur OpenMLS initialisé et test d'échange automatisé réussi ; persistance locale, intégration applicative et validation sur appareils réels restent à faire.
+Statut : moteur OpenMLS et échange automatisé Alice–Bob validés en mémoire. Le fournisseur Android SQLite chiffré, le coffre Android Keystore et la restauration de la clé de signature sont maintenant raccordés dans le code. Leur compilation Android et les tests instrumentés restent à valider ; aucun test sur appareil réel ni échange MLS Android complet n'est encore confirmé.
 
 ## Objectif
 
@@ -34,8 +34,8 @@ La CI du dépôt compile le moteur natif et WebAssembly. Elle exécute égalemen
 OpenMLS utilise une interface de stockage synchrone dans la version 0.9.2. Le stockage est une partie critique du protocole : OpenMLS s'appuie sur lui pour restaurer les groupes et supprimer les secrets anciens.
 
 - Android : fournisseur retenu pour l'étude d'intégration : `openmls_sqlite_storage = 0.3.0`. Son manifeste fixe `openmls_traits = 0.6.0`, ce qui correspond à la génération de traits utilisée par OpenMLS 0.9.2 ; il utilise `rusqlite 0.37` et demande Rust 1.91. Il fournit `SqliteStorageProvider`, `Connection`, `run_migrations()` et un codec personnalisable. Il est explicitement non compatible avec `wasm32`.
-- Android — protection au repos obligatoire : le codec par défaut ne doit pas être supposé chiffrant. Il faudra un codec authentifié dédié qui chiffre et authentifie chaque valeur sérialisée avant son écriture SQLite, avec une clé non exportable créée et conservée par Android Keystore. La clé ne doit jamais être écrite dans SQLite, les préférences ou les logs. La couche Kotlin/JNI devra fournir l'accès à cette clé au moteur Rust sans exposer les octets de clé au JavaScript ou à Supabase. Tant que cette intégration native n'existe pas, ne pas activer ce stockage en production.
-- Avant intégration : prouver par tests que le codec refuse les données altérées, que la base ne révèle pas les secrets en clair, que la restauration après redémarrage fonctionne et que les suppressions OpenMLS ne laissent aucune copie récupérable.
+- Android — première intégration du stockage chiffré : `AndroidDataKeyVault` enveloppe une DEK AES-256 avec une clé non exportable Android Keystore. `AndroidMlsProvider` assemble RustCrypto et SQLite ; `EncryptedCodec` applique AES-256-GCM aux valeurs sérialisées. Les clés de recherche utilisent un nonce déterministe dérivé par HMAC afin de préserver les recherches SQL ; cette construction révèle l'égalité des valeurs identiques et doit rester documentée. La DEK n'est jamais envoyée à JavaScript ou Supabase.
+- Validation restante : exécuter les tests instrumentés de corruption, de persistance de la clé de signature et d'absence de données sensibles en clair ; tester ensuite les groupes, epochs, suppressions, interruptions et redémarrages sur appareil réel.
 - Navigateur : le fournisseur SQLite officiel ne prend pas en charge `wasm32`. IndexedDB est asynchrone alors que l'interface de stockage OpenMLS 0.9.2 est synchrone. Il faut donc concevoir et tester un adaptateur compatible sans bloquer artificiellement l'interface, sans perdre les écritures et sans exposer les secrets. Ne pas remplacer cette étape par localStorage ni par une mémoire temporaire.
 - Les deux plateformes doivent réussir des tests de fermeture/réouverture, de restauration de groupe, d'effacement de secrets et de résistance aux interruptions avant toute activation en production.
 
@@ -54,7 +54,7 @@ La présence de ces tables et de politiques RLS ne prouve pas que le protocole M
 1. Créer le crate Rust commun et verrouiller les versions de dépendances. **Fait.**
 2. Exposer une API étroite au navigateur via wasm-bindgen et à Android via une interface native. **Binding WASM initial limité à la création de KeyPackages ; API Android complète à faire.**
 3. Implémenter l'enregistrement d'appareil, la création/reprise de groupe, l'ajout d'un membre, l'envoi et la réception MLS. **Test automatisé Alice–Bob réussi ; API applicative complète à faire.**
-4. Persister l'état MLS localement de manière chiffrée et résistante aux interruptions. **À faire ; le fournisseur actuel est en mémoire uniquement.**
+4. Persister l'état MLS localement de manière chiffrée et résistante aux interruptions. **Fournisseur Android SQLite + codec AEAD raccordés dans le code ; tests CI et appareil réel encore à valider. Le moteur WebAssembly reste en mémoire.**
 5. Raccorder les enveloppes chiffrées aux tables Supabase sans jamais y envoyer le texte clair. **À faire.**
 6. Ajouter tests de vecteurs, multi-appareils, retrait de membre, restauration, redémarrage et tests sur Android réel. **À faire.**
 7. Seulement après validation, activer l'interface de messagerie et les notifications associées.
@@ -76,5 +76,6 @@ La présence de ces tables et de politiques RLS ne prouve pas que le protocole M
 - Création d'un KeyPackage public testée.
 - Échange de message chiffré entre deux membres indépendants testé avec succès.
 - CI GitHub : compilation web/TypeScript, tests Rust et compilation WebAssembly réussis.
-- Le fournisseur actuel `OpenMlsRustCrypto::default()` utilise un stockage mémoire temporaire.
-- Aucun état MLS durable, aucune intégration Supabase MLS de bout en bout et aucune messagerie E2EE de production ne sont encore validés.
+- Le moteur Android utilise `MlsEngine::new_android` et `AndroidMlsProvider`; le moteur mémoire `MlsEngine::new` reste réservé au WebAssembly et aux tests.
+- Le test Android instrumenté de réouverture vérifie la persistance de la clé de signature et l'absence de l'identité en clair dans le fichier SQLite ; son exécution reste à valider.
+- Aucune intégration Supabase MLS de bout en bout, aucun échange de groupe Android complet et aucune messagerie E2EE de production ne sont encore validés.
