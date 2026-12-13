@@ -86,3 +86,18 @@ jobs:
 
       - name: Compiler l'application Android
         run: gradle -p android :app:assembleDebug
+
+      - name: Vérifier que le moteur MLS est embarqué dans l'APK
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libkouma_mls\\.so
+
+
+      - name: Archiver l'APK Android vérifié
+        uses: actions/upload-artifact@v4
+        with:
+          name: kouma-android-arm64-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
