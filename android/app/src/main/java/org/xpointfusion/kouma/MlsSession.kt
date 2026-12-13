@@ -35,7 +35,7 @@ class MlsSession private constructor(
         }
 
     @Synchronized
-    internal fun signerPublicKey(): ByteArray {
+    fun signerPublicKey(): ByteArray {
         checkOpen()
         return MlsNative.nativeSignerPublicKey(nativeHandle)
     }
