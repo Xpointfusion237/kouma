@@ -4,7 +4,14 @@ const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest"];
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then(async (cache) => {
+        await cache.addAll(APP_SHELL);
+        const response = await fetch("/index.html");
+        const html = await response.text();
+        const assets = Array.from(html.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1])
+          .filter((path) => path.startsWith("/assets/"));
+        if (assets.length) await cache.addAll(assets);
+      })
       .then(() => self.skipWaiting())
   );
 });
