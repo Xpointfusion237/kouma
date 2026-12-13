@@ -24,12 +24,18 @@ class MlsSessionPersistenceTest {
         val first = MlsSession.create(identity, directory)
         val firstPublicKey = first.signerPublicKey()
         assertTrue(first.createPublicKeyPackage().isNotEmpty())
+        val groupId = first.createGroup()
+        assertTrue(groupId.isNotEmpty())
         first.close()
 
         val second = MlsSession.create(identity, directory)
         val secondPublicKey = second.signerPublicKey()
         assertArrayEquals(firstPublicKey, secondPublicKey)
         assertTrue(second.createPublicKeyPackage().isNotEmpty())
+        second.loadGroup(groupId)
+        val encrypted = second.encryptMessage("KOUMA stockage MLS persistant".toByteArray(StandardCharsets.UTF_8))
+        assertTrue(encrypted.isNotEmpty())
+        assertFalse(String(encrypted, StandardCharsets.ISO_8859_1).contains("KOUMA stockage MLS persistant"))
         second.close()
 
         val database = File(directory, "kouma-mls.sqlite")
