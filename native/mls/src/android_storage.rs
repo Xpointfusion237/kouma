@@ -2,10 +2,10 @@
 #![cfg(target_os = "android")]
 
 use aes_gcm::{
-    aead::{Aead, KeyInit},
+    aead::{Aead, KeyInit as AeadKeyInit},
     Aes256Gcm, Nonce,
 };
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit as HmacKeyInit, Mac};
 use openmls::prelude::OpenMlsProvider;
 use openmls_rust_crypto::RustCrypto;
 use openmls_sqlite_storage::{Codec, Connection, SqliteStorageProvider};
@@ -84,7 +84,7 @@ impl Codec for EncryptedCodec {
         let canonical_type = canonical_type_name::<T>();
         let type_name = canonical_type.as_bytes();
 
-        let mut encryption_mac = <HmacSha256 as Mac>::new_from_slice(master)
+        let mut encryption_mac = <HmacSha256 as HmacKeyInit>::new_from_slice(master)
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
         encryption_mac.update(b"KOUMA-MLS-DB-ENC-v1");
         let encryption_key = Zeroizing::new(encryption_mac.finalize().into_bytes());
