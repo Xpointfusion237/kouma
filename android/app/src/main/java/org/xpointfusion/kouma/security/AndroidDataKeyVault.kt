@@ -18,8 +18,8 @@ import javax.crypto.spec.GCMParameterSpec
  * Protège une clé de chiffrement de base (DEK) avec une clé AES non exportable
  * conservée dans Android Keystore.
  *
- * Cette classe prépare la gestion de clés. Elle ne chiffre pas encore la base
- * OpenMLS : le branchement du DEK au codec SQLite Rust reste une étape distincte.
+ * Cette classe protège la DEK utilisée par le codec AEAD SQLite Rust.
+ * La DEK n'est fournie que temporairement au pont JNI.
  */
 internal class AndroidDataKeyVault(private val privateDirectory: File) {
     private val alias = "org.xpointfusion.kouma.mls.database-wrap.v1"
@@ -29,10 +29,9 @@ internal class AndroidDataKeyVault(private val privateDirectory: File) {
      * Fournit temporairement la DEK au composant appelant, puis efface le tableau.
      * Le bloc ne doit ni conserver la référence ni l'écrire dans un fichier/log.
      */
-    @Synchronized
-    fun <T> withDataKey(block: (ByteArray) -> T): T {
+    fun <T> withDataKey(block: (ByteArray) -> T): T = synchronized(PROCESS_LOCK) {
         val dataKey = loadOrCreateDataKey()
-        return try {
+        try {
             block(dataKey)
         } finally {
             dataKey.fill(0)
@@ -136,6 +135,7 @@ internal class AndroidDataKeyVault(private val privateDirectory: File) {
     }
 
     private companion object {
+        val PROCESS_LOCK = Any()
         const val FORMAT_VERSION: Byte = 1
         const val DATA_KEY_BYTES = 32
         const val MIN_IV_BYTES = 12
