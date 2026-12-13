@@ -1,6 +1,7 @@
 package org.xpointfusion.kouma
 
 import java.io.File
+import org.xpointfusion.kouma.security.AndroidDataKeyVault
 
 /**
  * Déclarations JNI correspondant exactement aux fonctions exportées par native/mls.
