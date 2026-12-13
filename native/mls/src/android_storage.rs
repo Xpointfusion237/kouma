@@ -50,6 +50,20 @@ fn storage_key() -> Result<&'static [u8; 32], Error> {
         .ok_or_else(|| Error::new(ErrorKind::PermissionDenied, "Clé MLS non initialisée"))
 }
 
+/// Canonicalise les types empruntés utilisés par les wrappers SQLite.
+/// Les valeurs écrites via `&T` ou `&[T]` doivent retrouver le même tag
+/// que `T` ou `Vec<T>` lors de la désérialisation.
+fn canonical_type_name<T>() -> String {
+    let mut name = std::any::type_name::<T>();
+    while let Some(rest) = name.strip_prefix('&') {
+        name = rest;
+    }
+    if let Some(inner) = name.strip_prefix('[').and_then(|value| value.strip_suffix(']')) {
+        format!("alloc::vec::Vec<{inner}>")
+    } else {
+        name.to_owned()
+    }
+}
 /// Le fournisseur SQLite sérialise également les clés de recherche via Codec.
 /// Le nonce est donc déterministe et dérivé par HMAC du type + contenu :
 /// une même clé logique produit les mêmes octets SQL, sans réutiliser un nonce
@@ -67,7 +81,8 @@ impl Codec for EncryptedCodec {
                 .map_err(|error| Error::new(ErrorKind::InvalidData, error))?,
         );
         let master = storage_key()?;
-        let type_name = std::any::type_name::<T>().as_bytes();
+        let canonical_type = canonical_type_name::<T>();
+        let type_name = canonical_type.as_bytes();
 
         let mut encryption_mac = <HmacSha256 as Mac>::new_from_slice(master)
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
