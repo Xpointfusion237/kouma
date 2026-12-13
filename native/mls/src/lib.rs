@@ -6,8 +6,8 @@
 
 use openmls::{
     credentials::{BasicCredential, CredentialWithKey},
-    key_packages::KeyPackage,
-    prelude::{Ciphersuite, MlsGroup, MlsGroupCreateConfig, MlsMessageIn, ProcessedMessageContent, SignatureScheme},
+    key_packages::{KeyPackage, KeyPackageIn},
+    prelude::{Ciphersuite, MlsGroup, MlsGroupCreateConfig, MlsMessageIn, ProcessedMessageContent, ProtocolVersion, SignatureScheme, StagedWelcome},
 };
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_rust_crypto::OpenMlsRustCrypto;
@@ -85,7 +85,10 @@ impl<P: OpenMlsProvider> MlsEngine<P> {
 
     /// Ajoute un membre depuis son KeyPackage public signé. Sortie KMG1 = Commit + Welcome.
     pub fn add_member(&mut self, key_package_bytes: &[u8]) -> Result<Vec<u8>, String> {
-        let key_package = KeyPackage::tls_deserialize_exact(key_package_bytes).map_err(|e| format!("KeyPackage du membre invalide: {e}"))?;
+        let key_package = KeyPackageIn::tls_deserialize_exact(key_package_bytes)
+            .map_err(|e| format!("KeyPackage du membre invalide: {e}"))?
+            .validate(self.provider.crypto(), ProtocolVersion::Mls10)
+            .map_err(|e| format!("Signature ou validité du KeyPackage incorrecte: {e}"))?;
         let group = self.active_group.as_mut().ok_or_else(|| "Aucun groupe MLS actif".to_owned())?;
         let (commit, welcome, _group_info) = group.add_members(&self.provider, &self.signer, std::slice::from_ref(&key_package)).map_err(|e| format!("Ajout du membre MLS impossible: {e}"))?;
         group.merge_pending_commit(&self.provider).map_err(|e| format!("Validation du commit MLS impossible: {e}"))?;
@@ -133,7 +136,10 @@ impl<P: OpenMlsProvider> MlsEngine<P> {
             ProcessedMessageContent::StagedCommitMessage(staged) => { group.merge_staged_commit(&self.provider, *staged).map_err(|e| format!("Fusion du commit reçu impossible: {e}"))?; Ok(None) }
             ProcessedMessageContent::ProposalMessage(_) => Ok(None),
             ProcessedMessageContent::ExternalJoinProposalMessage(_) => Ok(None),
-            ProcessedMessageContent::OwnPendingCommit => { group.merge_pending_commit(&self.provider).map_err(|e| format!("Fusion du commit local impossible: {e}"))?; Ok(None) }
+            ProcessedMessageContent::OwnPendingCommit => { group.merge_pending_commit(&self.provider).map_err(|e| format!("Fusion du commit local impossible: {e}"))?; Ok(None) },
+            // Un message privé renvoyé par le relais peut être notre propre écho :
+            // OpenMLS ne le déchiffre pas et son expéditeur n'est pas authentifié.
+            ProcessedMessageContent::OwnPrivateMessage => Ok(None)
         }
     }
 
