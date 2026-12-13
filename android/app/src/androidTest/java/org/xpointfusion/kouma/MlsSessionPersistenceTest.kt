@@ -13,6 +13,44 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MlsSessionPersistenceTest {
     @Test
+    fun twoAndroidIdentitiesExchangeEncryptedMessageAcrossRestarts() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bobDirectory = File(context.noBackupFilesDir, "mls-bob-e2e-test").apply { deleteRecursively(); check(mkdirs()) }
+        val aliceDirectory = File(context.noBackupFilesDir, "mls-alice-e2e-test").apply { deleteRecursively(); check(mkdirs()) }
+        val plaintext = "KOUMA message confidentiel entre deux appareils".toByteArray(StandardCharsets.UTF_8)
+
+        val bobFirst = MlsSession.create("kouma-e2e-bob", bobDirectory)
+        val bobKeyPackage = bobFirst.createPublicKeyPackage()
+        bobFirst.close()
+
+        val aliceFirst = MlsSession.create("kouma-e2e-alice", aliceDirectory)
+        val groupId = aliceFirst.createGroup()
+        val invitation = aliceFirst.addMember(bobKeyPackage)
+        assertArrayEquals(byteArrayOf('K'.code.toByte(), 'M'.code.toByte(), 'G'.code.toByte(), '1'.code.toByte()), invitation.copyOfRange(0, 4))
+        val commitLength = java.nio.ByteBuffer.wrap(invitation, 4, 4).int
+        val welcomeLengthOffset = 8 + commitLength
+        val welcomeLength = java.nio.ByteBuffer.wrap(invitation, welcomeLengthOffset, 4).int
+        val welcome = invitation.copyOfRange(welcomeLengthOffset + 4, welcomeLengthOffset + 4 + welcomeLength)
+        assertEquals(invitation.size, welcomeLengthOffset + 4 + welcomeLength)
+        aliceFirst.close()
+
+        val bobAfterRestart = MlsSession.create("kouma-e2e-bob", bobDirectory)
+        bobAfterRestart.joinGroup(welcome)
+        val encrypted = bobAfterRestart.encryptMessage(plaintext)
+        assertFalse(encrypted.isEmpty())
+        bobAfterRestart.close()
+
+        val aliceAfterRestart = MlsSession.create("kouma-e2e-alice", aliceDirectory)
+        aliceAfterRestart.loadGroup(groupId)
+        val decrypted = aliceAfterRestart.processMessage(encrypted)
+        assertArrayEquals(plaintext, decrypted)
+        aliceAfterRestart.close()
+
+        bobDirectory.deleteRecursively()
+        aliceDirectory.deleteRecursively()
+    }
+
+    @Test
     fun signingIdentitySurvivesEngineCloseAndReopen() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(context.noBackupFilesDir, "mls-session-persistence-test").apply {
