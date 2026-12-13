@@ -1,5 +1,7 @@
 package org.xpointfusion.kouma
 
+import java.io.File
+
 /**
  * Déclarations JNI correspondant exactement aux fonctions exportées par native/mls.
  * La bibliothèque sera chargée lorsque le binaire Android kouma_mls sera intégré.
@@ -9,7 +11,7 @@ internal object MlsNative {
         System.loadLibrary("kouma_mls")
     }
 
-    external fun nativeCreate(identity: String): Long
+    external fun nativeCreate(identity: String, databasePath: String, dataKey: ByteArray): Long
     external fun nativeCreateKeyPackage(handle: Long): ByteArray
     external fun nativeCiphersuiteName(handle: Long): String
     external fun nativeDestroy(handle: Long)
@@ -18,8 +20,8 @@ internal object MlsNative {
 /**
  * Enveloppe Kotlin à durée de vie contrôlée autour d'une session MLS native.
  *
- * Important : le moteur Rust utilise encore son stockage mémoire par défaut.
- * Ne pas présenter cette version comme persistante ou prête pour la production.
+ * Le moteur Android utilise SQLite et une DEK fournie temporairement par Android Keystore.
+ * La validation sur appareil réel reste obligatoire avant toute mise en production.
  */
 class MlsSession private constructor(
     private var nativeHandle: Long
@@ -50,10 +52,18 @@ class MlsSession private constructor(
     }
 
     companion object {
+        /**
+         * privateDirectory doit être le noBackupFilesDir de l'application.
+         * La DEK n'est exposée que le temps de l'appel JNI.
+         */
         @JvmStatic
-        fun create(identity: String): MlsSession {
+        fun create(identity: String, privateDirectory: File): MlsSession {
             require(identity.isNotBlank()) { "L'identité KOUMA est obligatoire." }
-            val handle = MlsNative.nativeCreate(identity)
+            require(privateDirectory.isDirectory) { "Le répertoire privé KOUMA est invalide." }
+            val database = File(privateDirectory, "kouma-mls.sqlite")
+            val handle = AndroidDataKeyVault(privateDirectory).withDataKey { key ->
+                MlsNative.nativeCreate(identity, database.absolutePath, key)
+            }
             check(handle != 0L) { "Impossible d'initialiser le moteur MLS KOUMA." }
             return MlsSession(handle)
         }
