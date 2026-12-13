@@ -22,65 +22,58 @@ pub const KOUMA_CIPHERSUITE: Ciphersuite =
 const MAX_IDENTITY_BYTES: usize = 256;
 
 /// Instance locale MLS. Ne pas sérialiser cet objet vers le serveur.
-pub struct MlsEngine {
-    provider: OpenMlsRustCrypto,
+pub struct MlsEngine<P = OpenMlsRustCrypto> {
+    provider: P,
     signer: SignatureKeyPair,
     credential: CredentialWithKey,
 }
 
-impl MlsEngine {
-    /// Crée une identité cryptographique locale et conserve la clé de signature
-    /// dans le keystore du fournisseur OpenMLS.
+impl MlsEngine<OpenMlsRustCrypto> {
+    /// Crée une session mémoire pour les tests et le navigateur.
+    /// Android utilise obligatoirement le fournisseur SQLite chiffré ci-dessous.
     pub fn new(identity: &[u8]) -> Result<Self, String> {
+        Self::with_provider(identity, OpenMlsRustCrypto::default())
+    }
+}
+
+impl<P: OpenMlsProvider> MlsEngine<P> {
+    fn with_provider(identity: &[u8], provider: P) -> Result<Self, String> {
         if identity.is_empty() || identity.len() > MAX_IDENTITY_BYTES {
             return Err("L'identité doit contenir entre 1 et 256 octets".to_owned());
         }
-
-        let provider = OpenMlsRustCrypto::default();
         let credential = BasicCredential::new(identity.to_vec());
         let signer = SignatureKeyPair::new(SignatureScheme::ED25519)
             .map_err(|error| format!("Génération de la clé de signature impossible: {error}"))?;
-
-        signer
-            .store(provider.storage())
+        signer.store(provider.storage())
             .map_err(|error| format!("Stockage local de la clé impossible: {error}"))?;
-
         let credential = CredentialWithKey {
             credential: credential.into(),
             signature_key: signer.public().into(),
         };
-
-        Ok(Self {
-            provider,
-            signer,
-            credential,
-        })
+        Ok(Self { provider, signer, credential })
     }
 
-    /// Produit un KeyPackage MLS signé. Les octets retournés sont publics :
-    /// ils peuvent être publiés comme KeyPackage à usage unique.
     pub fn create_key_package(&self) -> Result<Vec<u8>, String> {
         let bundle = KeyPackage::builder()
-            .build(
-                KOUMA_CIPHERSUITE,
-                &self.provider,
-                &self.signer,
-                self.credential.clone(),
-            )
+            .build(KOUMA_CIPHERSUITE, &self.provider, &self.signer, self.credential.clone())
             .map_err(|error| format!("Création du KeyPackage impossible: {error}"))?;
-
-        bundle
-            .key_package()
-            .tls_serialize_detached()
+        bundle.key_package().tls_serialize_detached()
             .map_err(|error| format!("Sérialisation du KeyPackage impossible: {error}"))
     }
 
-    /// Retourne le nom stable du profil, jamais de secret cryptographique.
     pub const fn ciphersuite_name(&self) -> &'static str {
         "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519"
     }
 }
 
+#[cfg(target_os = "android")]
+impl MlsEngine<android_storage::AndroidMlsProvider> {
+    pub fn new_android(identity: &[u8], database_path: &std::path::Path, data_key: &[u8]) -> Result<Self, String> {
+        android_storage::initialize_storage_key(data_key)?;
+        let provider = android_storage::AndroidMlsProvider::open(database_path)?;
+        Self::with_provider(identity, provider)
+    }
+}
 
  // API JavaScript exposée uniquement sur la cible WebAssembly navigateur.
 #[cfg(target_arch = "wasm32")]
@@ -118,13 +111,16 @@ mod wasm {
 }
 
 
+#[cfg(target_os = "android")]
+mod android_storage;
+
 // Pont JNI : seules les opérations explicitement exposées à Kotlin sont accessibles.
 // Le stockage reste actuellement en mémoire; la persistance sécurisée viendra ensuite.
 #[cfg(target_os = "android")]
 mod android_jni {
     use super::MlsEngine;
     use jni::{
-        objects::{JClass, JString},
+        objects::{JByteArray, JClass, JString},
         sys::{jbyteArray, jlong, jstring},
         JNIEnv,
     };
@@ -138,16 +134,26 @@ mod android_jni {
         mut env: JNIEnv,
         _class: JClass,
         identity: JString,
+        database_path: JString,
+        data_key: JByteArray,
     ) -> jlong {
         let identity: String = match env.get_string(&identity) {
             Ok(value) => value.into(),
-            Err(error) => {
-                throw_error(&mut env, &format!("Lecture identité KOUMA impossible: {error}"));
-                return 0;
-            }
+            Err(error) => { throw_error(&mut env, &format!("Lecture identité KOUMA impossible: {error}")); return 0; }
         };
-
-        match MlsEngine::new(identity.as_bytes()) {
+        let database_path: String = match env.get_string(&database_path) {
+            Ok(value) => value.into(),
+            Err(error) => { throw_error(&mut env, &format!("Lecture du chemin MLS impossible: {error}")); return 0; }
+        };
+        let mut data_key = match env.convert_byte_array(&data_key) {
+            Ok(value) => value,
+            Err(error) => { throw_error(&mut env, &format!("Lecture de la clé de stockage impossible: {error}")); return 0; }
+        };
+        let result = MlsEngine::<super::android_storage::AndroidMlsProvider>::new_android(
+            identity.as_bytes(), std::path::Path::new(&database_path), &data_key
+        );
+        data_key.fill(0);
+        match result {
             Ok(engine) => Box::into_raw(Box::new(engine)) as jlong,
             Err(error) => {
                 throw_error(&mut env, &error);
