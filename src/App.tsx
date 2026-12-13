@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import {
   Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Compass,
   HandHeart, MapPin, Menu, MessageCircle, Radio, ShieldCheck,
-  ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, UserRound, Save, AtSign
+  ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, Phone, UserRound, Save, AtSign
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import NeighborhoodAdmin from "./components/NeighborhoodAdmin";
@@ -44,6 +44,10 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [authMethod, setAuthMethod] = useState<"email" | "phone">("email");
+  const [phoneOtpSent, setPhoneOtpSent] = useState(false);
+  const [phoneOtp, setPhoneOtp] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -180,7 +184,34 @@ export default function App() {
     setError("");
     setNotice("");
     try {
-      if (authMode === "signup") {
+      const normalizedPhone = phone.replace(/[\\s().-]/g, "");
+      if (authMode !== "reset" && authMethod === "phone" && !/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+        throw new Error("Saisissez le numéro au format international, par exemple +2250700000000.");
+      }
+
+      if (authMode === "signup" && authMethod === "phone" && phoneOtpSent) {
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          phone: normalizedPhone,
+          token: phoneOtp.trim(),
+          type: "sms"
+        });
+        if (verifyError) throw verifyError;
+        setPhoneOtpSent(false);
+        setPhoneOtp("");
+        setNotice("Numéro vérifié. Votre compte KOUMA est activé.");
+      } else if (authMode === "signup" && authMethod === "phone") {
+        const { data, error: authError } = await supabase.auth.signUp({
+          phone: normalizedPhone,
+          password,
+          options: { data: { display_name: displayName.trim() } }
+        });
+        if (authError) throw authError;
+        if (data.session) setNotice("Compte créé. Votre session est ouverte.");
+        else {
+          setPhoneOtpSent(true);
+          setNotice("Code de vérification envoyé par SMS. Saisissez-le pour activer votre compte.");
+        }
+      } else if (authMode === "signup") {
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -199,10 +230,10 @@ export default function App() {
         if (authError) throw authError;
         setNotice("Si cette adresse correspond à un compte, un e-mail de réinitialisation vient d'être envoyé.");
       } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password
-        });
+        const credentials = authMethod === "phone"
+          ? { phone: normalizedPhone, password }
+          : { email: email.trim(), password };
+        const { error: authError } = await supabase.auth.signInWithPassword(credentials);
         if (authError) throw authError;
         setNotice("Connexion réussie.");
       }
@@ -247,21 +278,39 @@ export default function App() {
           <h1>{title}</h1>
           <p className="auth-intro">Accédez à votre espace communautaire de Bouaké et des environs.</p>
           {!isSupabaseConfigured && <div className="auth-message error">La connexion au service de comptes n'est pas configurée. Réessayez plus tard.</div>}
+          {authMode !== "reset" && (
+            <div className="auth-method-switch" aria-label="Mode d'authentification">
+              <button type="button" className={authMethod === "email" ? "active" : ""} onClick={() => { setAuthMethod("email"); setPhoneOtpSent(false); setPhoneOtp(""); setError(""); setNotice(""); }}>E-mail</button>
+              <button type="button" className={authMethod === "phone" ? "active" : ""} onClick={() => { setAuthMethod("phone"); setPhoneOtpSent(false); setPhoneOtp(""); setError(""); setNotice(""); }}>Téléphone</button>
+            </div>
+          )}
           <form className="auth-form" onSubmit={handleAuth}>
             {authMode === "signup" && (
               <label>Nom affiché
                 <span className="auth-input"><UserRound size={17} /><input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Votre nom" minLength={1} maxLength={80} required /></span>
               </label>
             )}
-            <label>Adresse e-mail
-              <span className="auth-input"><Mail size={17} /><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.com" autoComplete="email" required /></span>
-            </label>
-            {authMode !== "reset" && <label>Mot de passe
+            {(authMode === "reset" || authMethod === "email") ? (
+              <label>Adresse e-mail
+                <span className="auth-input"><Mail size={17} /><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.com" autoComplete="email" required /></span>
+              </label>
+            ) : (
+              <label>Numéro de téléphone
+                <span className="auth-input"><Phone size={17} /><input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+2250700000000" autoComplete="tel" required disabled={phoneOtpSent} /></span>
+                <small className="auth-hint">Format international avec indicatif du pays, par exemple +225 pour la Côte d’Ivoire.</small>
+              </label>
+            )}
+            {authMode === "signup" && authMethod === "phone" && phoneOtpSent && (
+              <label>Code reçu par SMS
+                <span className="auth-input"><Phone size={17} /><input inputMode="numeric" autoComplete="one-time-code" value={phoneOtp} onChange={e => setPhoneOtp(e.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="Code à 6 chiffres" minLength={6} maxLength={6} required /></span>
+              </label>
+            )}
+            {authMode !== "reset" && !(authMode === "signup" && authMethod === "phone" && phoneOtpSent) && <label>Mot de passe
               <span className="auth-input"><LockKeyhole size={17} /><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 caractères minimum" minLength={8} autoComplete={authMode === "signup" ? "new-password" : "current-password"} required /></span>
             </label>}
             {error && <p className="auth-message error" role="alert">{error}</p>}
             {notice && <p className="auth-message success" role="status">{notice}</p>}
-            <button className="auth-submit" type="submit" disabled={busy || !isSupabaseConfigured}>{busy ? "Veuillez patienter…" : authMode === "signup" ? "Créer mon compte" : authMode === "reset" ? "Envoyer le lien" : "Se connecter"} <ArrowRight size={17} /></button>
+            <button className="auth-submit" type="submit" disabled={busy || !isSupabaseConfigured}>{busy ? "Veuillez patienter…" : authMode === "signup" && authMethod === "phone" && phoneOtpSent ? "Vérifier le numéro" : authMode === "signup" ? "Créer mon compte" : authMode === "reset" ? "Envoyer le lien" : "Se connecter"} <ArrowRight size={17} /></button>
           </form>
           <div className="auth-links">
             {authMode === "login" && <button type="button" onClick={() => { setAuthMode("reset"); setError(""); setNotice(""); }}>Mot de passe oublié ?</button>}
@@ -317,7 +366,7 @@ export default function App() {
       <header className="topbar">
         <a className="brand" href="#accueil" aria-label="KOUMA accueil"><span className="brand-symbol"><Radio size={22} /></span><span>KOUMA</span></a>
         <div className="city-label"><MapPin size={15} /> BOUAKÉ <span>·</span> VOTRE VILLE, VOTRE RÉSEAU</div>
-        <div className="account-actions"><span className="account-email">{session.user.email}</span><button className="signout-button" onClick={handleSignOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={18} /></button></div>
+        <div className="account-actions"><span className="account-email">{session.user.email || session.user.phone || "Compte KOUMA"}</span><button className="signout-button" onClick={handleSignOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={18} /></button></div>
         <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
       </header>
       <div className={`layout ${menuOpen ? "menu-open" : ""}`}>
