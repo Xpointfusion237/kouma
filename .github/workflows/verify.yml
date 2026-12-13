@@ -66,7 +66,7 @@ jobs:
 
       - name: Configurer le NDK Android
         run: |
-          NDK_DIR="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          NDK_DIR="$ANDROID_HOME/ndk/27.2.12479018"
           test -n "$NDK_DIR"
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           echo "NDK sélectionné : $NDK_DIR"
