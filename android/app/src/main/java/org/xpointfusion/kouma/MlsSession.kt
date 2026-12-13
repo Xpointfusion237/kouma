@@ -18,6 +18,7 @@ internal object MlsNative {
     external fun nativeCiphersuiteName(handle: Long): String
     external fun nativeCreateGroup(handle: Long): ByteArray
     external fun nativeLoadGroup(handle: Long, groupId: ByteArray)
+    external fun nativeJoinGroup(handle: Long, welcome: ByteArray): ByteArray
     external fun nativeAddMember(handle: Long, keyPackage: ByteArray): ByteArray
     external fun nativeEncryptGroupMessage(handle: Long, plaintext: ByteArray): ByteArray
     external fun nativeProcessGroupMessage(handle: Long, message: ByteArray): ByteArray?
@@ -65,6 +66,14 @@ class MlsSession private constructor(
         checkOpen()
         require(groupId.isNotEmpty()) { "L'identifiant du groupe MLS est obligatoire." }
         MlsNative.nativeLoadGroup(nativeHandle, groupId)
+    }
+
+    /** Rejoint un groupe à partir du Welcome MLS privé de cet appareil. */
+    @Synchronized
+    fun joinGroup(welcome: ByteArray): ByteArray {
+        checkOpen()
+        require(welcome.isNotEmpty()) { "Le Welcome MLS est obligatoire." }
+        return MlsNative.nativeJoinGroup(nativeHandle, welcome)
     }
 
     /** Ajoute un membre et retourne le paquet KMG1 contenant Commit + Welcome. */
