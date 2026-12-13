@@ -195,7 +195,7 @@ mod android_jni {
             return std::ptr::null_mut();
         }
 
-        let engine = unsafe { &*(handle as *const MlsEngine) };
+        let engine = unsafe { &*(handle as *const MlsEngine<super::android_storage::AndroidMlsProvider>) };
         match engine.create_key_package() {
             Ok(bytes) => match env.byte_array_from_slice(&bytes) {
                 Ok(array) => array.into_raw(),
@@ -259,7 +259,7 @@ mod android_jni {
     ) {
         if handle != 0 {
             // Le handle est créé une seule fois par nativeCreate et détruit par Kotlin close().
-            unsafe { drop(Box::from_raw(handle as *mut MlsEngine)); }
+            unsafe { drop(Box::from_raw(handle as *mut MlsEngine<super::android_storage::AndroidMlsProvider>)); }
         }
     }
 }
