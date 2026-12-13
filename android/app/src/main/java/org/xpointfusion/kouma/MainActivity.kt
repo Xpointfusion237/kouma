@@ -13,6 +13,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.ValueCallback
 import android.webkit.WebViewClient
 
 /**
@@ -24,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var pendingMediaRequest: PermissionRequest? = null
     private var pendingMediaResources: Array<String> = emptyArray()
+    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +49,23 @@ class MainActivity : Activity() {
                 safeBrowsingEnabled = true
             }
             webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    view: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>,
+                    fileChooserParams: FileChooserParams
+                ): Boolean {
+                    pendingFileChooser?.onReceiveValue(null)
+                    pendingFileChooser = filePathCallback
+                    return try {
+                        startActivityForResult(fileChooserParams.createIntent(), FILE_CHOOSER_REQUEST)
+                        true
+                    } catch (_: Exception) {
+                        pendingFileChooser?.onReceiveValue(null)
+                        pendingFileChooser = null
+                        false
+                    }
+                }
+
                 override fun onPermissionRequest(request: PermissionRequest) {
                     runOnUiThread { handleMediaPermissionRequest(request) }
                 }
@@ -121,6 +140,20 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Deprecated in Android API 30; retained for Android 11 compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+            val callback = pendingFileChooser
+            pendingFileChooser = null
+            callback?.onReceiveValue(
+                if (resultCode == RESULT_OK) WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                else null
+            )
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -165,6 +198,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         clearPendingMediaRequest()
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.loadUrl("about:blank")
@@ -178,5 +213,6 @@ class MainActivity : Activity() {
         const val KOUMA_HOST = "kouma.pages.dev"
         const val KOUMA_URL = "https://kouma.pages.dev"
         const val MEDIA_PERMISSION_REQUEST = 410
+        const val FILE_CHOOSER_REQUEST = 411
     }
 }
