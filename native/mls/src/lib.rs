@@ -117,6 +117,106 @@ mod wasm {
     }
 }
 
+
+// Pont JNI : seules les opérations explicitement exposées à Kotlin sont accessibles.
+// Le stockage reste actuellement en mémoire; la persistance sécurisée viendra ensuite.
+#[cfg(target_os = "android")]
+mod android_jni {
+    use super::MlsEngine;
+    use jni::{
+        objects::{JClass, JString},
+        sys::{jbyteArray, jlong, jstring},
+        JNIEnv,
+    };
+
+    fn throw_error(env: &mut JNIEnv, message: &str) {
+        let _ = env.throw_new("java/lang/IllegalStateException", message);
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeCreate(
+        mut env: JNIEnv,
+        _class: JClass,
+        identity: JString,
+    ) -> jlong {
+        let identity: String = match env.get_string(&identity) {
+            Ok(value) => value.into(),
+            Err(error) => {
+                throw_error(&mut env, &format!("Lecture identité KOUMA impossible: {error}"));
+                return 0;
+            }
+        };
+
+        match MlsEngine::new(identity.as_bytes()) {
+            Ok(engine) => Box::into_raw(Box::new(engine)) as jlong,
+            Err(error) => {
+                throw_error(&mut env, &error);
+                0
+            }
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeCreateKeyPackage(
+        mut env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+    ) -> jbyteArray {
+        if handle == 0 {
+            throw_error(&mut env, "Session MLS KOUMA invalide");
+            return std::ptr::null_mut();
+        }
+
+        let engine = unsafe { &*(handle as *const MlsEngine) };
+        match engine.create_key_package() {
+            Ok(bytes) => match env.byte_array_from_slice(&bytes) {
+                Ok(array) => array.into_raw(),
+                Err(error) => {
+                    throw_error(&mut env, &format!("Retour KeyPackage impossible: {error}"));
+                    std::ptr::null_mut()
+                }
+            },
+            Err(error) => {
+                throw_error(&mut env, &error);
+                std::ptr::null_mut()
+            }
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeCiphersuiteName(
+        mut env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+    ) -> jstring {
+        if handle == 0 {
+            throw_error(&mut env, "Session MLS KOUMA invalide");
+            return std::ptr::null_mut();
+        }
+
+        let engine = unsafe { &*(handle as *const MlsEngine) };
+        match env.new_string(engine.ciphersuite_name()) {
+            Ok(value) => value.into_raw(),
+            Err(error) => {
+                throw_error(&mut env, &format!("Lecture du profil MLS impossible: {error}"));
+                std::ptr::null_mut()
+            }
+        }
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeDestroy(
+        _env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+    ) {
+        if handle != 0 {
+            // Le handle est créé une seule fois par nativeCreate et détruit par Kotlin close().
+            unsafe { drop(Box::from_raw(handle as *mut MlsEngine)); }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
