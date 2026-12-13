@@ -117,7 +117,8 @@ impl Codec for EncryptedCodec {
         }
 
         let master = storage_key()?;
-        let type_name = std::any::type_name::<T>().as_bytes();
+        let canonical_type = canonical_type_name::<T>();
+        let type_name = canonical_type.as_bytes();
 
         let mut encryption_mac = <HmacSha256 as Mac>::new_from_slice(master)
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
