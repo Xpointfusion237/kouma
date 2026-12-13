@@ -1,5 +1,5 @@
 const CACHE_NAME = "kouma-shell-v1";
-const APP_SHELL = ["/", "/index.html"];
+const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -42,16 +42,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/assets/")) {
+  const isStaticAsset =
+    url.pathname.startsWith("/assets/") ||
+    /\.(?:png|jpe?g|gif|svg|webp|ico|woff2?)$/i.test(url.pathname);
+
+  if (isStaticAsset) {
     event.respondWith(
-      caches.match(request).then(async (cached) => {
-        const network = fetch(request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        });
+      caches.match(request).then((cached) => {
+        const network = fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => cached);
         return cached || network;
       })
     );
