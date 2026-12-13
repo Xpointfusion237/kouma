@@ -94,7 +94,7 @@ jobs:
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libkouma_mls\\.so
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkouma_mls.so'
 
 
       - name: Archiver l'APK Android vérifié
