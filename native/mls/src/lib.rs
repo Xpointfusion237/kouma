@@ -137,7 +137,7 @@ mod wasm {
 mod android_storage;
 
 // Pont JNI : seules les opérations explicitement exposées à Kotlin sont accessibles.
-// Le stockage reste actuellement en mémoire; la persistance sécurisée viendra ensuite.
+// Le stockage Android est chiffré avec une clé déverrouillée par Android Keystore.
 #[cfg(target_os = "android")]
 mod android_jni {
     use super::MlsEngine;
@@ -241,7 +241,7 @@ mod android_jni {
             return std::ptr::null_mut();
         }
 
-        let engine = unsafe { &*(handle as *const MlsEngine) };
+        let engine = unsafe { &*(handle as *const MlsEngine<super::android_storage::AndroidMlsProvider>) };
         match env.new_string(engine.ciphersuite_name()) {
             Ok(value) => value.into_raw(),
             Err(error) => {
