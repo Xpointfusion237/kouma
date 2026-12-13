@@ -59,5 +59,13 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Installer Rust stable et la cible Android ARM64
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Vérifier la compilation du moteur MLS pour Android
+        run: cargo check --manifest-path native/mls/Cargo.toml --target aarch64-linux-android
+
       - name: Compiler l'application Android
         run: gradle -p android :app:assembleDebug
