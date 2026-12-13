@@ -44,6 +44,19 @@ class AndroidDataKeyVaultTest {
     }
 
     @Test
+    fun missingKeyEnvelopeDoesNotReplaceKeyForExistingDatabase() {
+        val directory = freshDirectory()
+        try {
+            File(directory, "kouma-mls.sqlite").writeBytes(byteArrayOf(1, 2, 3))
+            assertThrows(IOException::class.java) {
+                AndroidDataKeyVault(directory).withDataKey { it.size }
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun alteredWrappedKeyIsRejected() {
         val directory = freshDirectory()
         try {
