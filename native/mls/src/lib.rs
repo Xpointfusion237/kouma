@@ -212,6 +212,25 @@ mod android_jni {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeSignerPublicKey(
+        mut env: JNIEnv,
+        _class: JClass,
+        handle: jlong,
+    ) -> jbyteArray {
+        if handle == 0 {
+            throw_error(&mut env, "Session MLS KOUMA invalide");
+            return std::ptr::null_mut();
+        }
+        let engine = unsafe { &*(handle as *const MlsEngine<super::android_storage::AndroidMlsProvider>) };
+        match env.byte_array_from_slice(engine.signer.public()) {
+            Ok(array) => array.into_raw(),
+            Err(error) => {
+                throw_error(&mut env, &format!("Lecture de la clé publique MLS impossible: {error}"));
+                std::ptr::null_mut()
+            }
+        }
+    }
+    #[no_mangle]
     pub extern "system" fn Java_org_xpointfusion_kouma_MlsNative_nativeCiphersuiteName(
         mut env: JNIEnv,
         _class: JClass,
