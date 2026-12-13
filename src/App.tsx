@@ -245,6 +245,26 @@ export default function App() {
     }
   }
 
+  async function handleResendPhoneOtp() {
+    if (!supabase || busy || authMode !== "signup" || authMethod !== "phone" || !phoneOtpSent) return;
+    const normalizedPhone = phone.replace(/[\\s().-]/g, "");
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: "sms",
+        phone: normalizedPhone
+      });
+      if (resendError) throw resendError;
+      setNotice("Un nouveau code de vérification vient d'être envoyé par SMS.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Impossible de renvoyer le code. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleSignOut() {
     if (!supabase) return;
     setError("");
@@ -301,9 +321,15 @@ export default function App() {
               </label>
             )}
             {authMode === "signup" && authMethod === "phone" && phoneOtpSent && (
-              <label>Code reçu par SMS
-                <span className="auth-input"><Phone size={17} /><input inputMode="numeric" autoComplete="one-time-code" value={phoneOtp} onChange={e => setPhoneOtp(e.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="Code à 6 chiffres" minLength={6} maxLength={6} required /></span>
-              </label>
+              <>
+                <label>Code reçu par SMS
+                  <span className="auth-input"><Phone size={17} /><input type="text" inputMode="numeric" autoComplete="one-time-code" value={phoneOtp} onChange={e => setPhoneOtp(e.target.value.replace(/\\D/g, "").slice(0, 6))} placeholder="Code à 6 chiffres" minLength={6} maxLength={6} required /></span>
+                </label>
+                <div className="auth-links">
+                  <button type="button" onClick={handleResendPhoneOtp} disabled={busy}>Renvoyer le code SMS</button>
+                  <button type="button" onClick={() => { setPhoneOtpSent(false); setPhoneOtp(""); setNotice(""); setError(""); }}>Modifier le numéro</button>
+                </div>
+              </>
             )}
             {authMode !== "reset" && !(authMode === "signup" && authMethod === "phone" && phoneOtpSent) && <label>Mot de passe
               <span className="auth-input"><LockKeyhole size={17} /><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 caractères minimum" minLength={8} autoComplete={authMode === "signup" ? "new-password" : "current-password"} required /></span>
