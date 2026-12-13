@@ -78,7 +78,8 @@ jobs:
         run: cargo install cargo-ndk --locked
 
       - name: Compiler la bibliothèque native KOUMA pour Android ARM64
-        run: cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --manifest-path native/mls/Cargo.toml --release
+        working-directory: native/mls
+        run: cargo ndk -t arm64-v8a -o ../../android/app/src/main/jniLibs build --release
 
       - name: Vérifier la présence de la bibliothèque JNI
         run: test -s android/app/src/main/jniLibs/arm64-v8a/libkouma_mls.so
