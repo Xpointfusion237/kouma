@@ -107,12 +107,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
-          script: |
-            adb logcat -c
-            gradle -p android --no-daemon --stacktrace :app:connectedDebugAndroidTest || {
-              adb logcat -d -v threadtime > android-emulator-logcat.txt
-              exit 1
-            }
+          script: adb logcat -c && gradle -p android --no-daemon --stacktrace :app:connectedDebugAndroidTest
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
       - name: Archiver les journaux Android en cas d’échec
