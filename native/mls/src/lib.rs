@@ -114,10 +114,10 @@ impl<P: OpenMlsProvider> MlsEngine<P> {
         let processed = group.process_message(&self.provider, protocol_message).map_err(|e| format!("Validation/déchiffrement MLS impossible: {e}"))?;
         match processed.into_content() {
             ProcessedMessageContent::ApplicationMessage(message) => Ok(Some(message.into_bytes())),
-            ProcessedMessageContent::StagedCommit(staged) => { group.merge_staged_commit(&self.provider, *staged).map_err(|e| format!("Fusion du commit reçu impossible: {e}"))?; Ok(None) }
+            ProcessedMessageContent::StagedCommitMessage(staged) => { group.merge_staged_commit(&self.provider, *staged).map_err(|e| format!("Fusion du commit reçu impossible: {e}"))?; Ok(None) }
             ProcessedMessageContent::ProposalMessage(_) => Ok(None),
             ProcessedMessageContent::ExternalJoinProposalMessage(_) => Ok(None),
-            ProcessedMessageContent::OwnPendingCommitMessage => { group.merge_pending_commit(&self.provider).map_err(|e| format!("Fusion du commit local impossible: {e}"))?; Ok(None) }
+            ProcessedMessageContent::OwnPendingCommit => { group.merge_pending_commit(&self.provider).map_err(|e| format!("Fusion du commit local impossible: {e}"))?; Ok(None) }
         }
     }
 
