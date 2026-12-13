@@ -1,10 +1,10 @@
 # KOUMA — Plan d'intégration Android du stockage MLS
 
-Statut : préparation technique. Aucun module Android natif n'est encore présent dans le dépôt.
+Statut : hôte Android, pont JNI et compilation ARM64 présents. Le coffre Android Keystore de clé de base (DEK) vient d'être ajouté. Le stockage OpenMLS sur SQLite avec codec AEAD n'est pas encore branché ; aucune persistance MLS n'est donc déclarée opérationnelle.
 
 ## Constat du dépôt
 
-Le projet contient actuellement une application web React/Vite et le crate Rust `native/mls`. L'arborescence Git ne contient ni projet Gradle, ni module Kotlin, ni pont JNI/UniFFI. Il est donc impossible d'appeler Android Keystore depuis le moteur actuel sans d'abord créer l'hôte Android natif.
+Le dépôt contient l'application web React/Vite, le crate Rust `native/mls`, un hôte Android Gradle/Kotlin et un pont JNI minimal. La CI compile le moteur pour Android ARM64 et produit l'APK. `AndroidDataKeyVault` utilise Android Keystore pour envelopper une DEK de 256 bits et conserve uniquement l'enveloppe dans le répertoire privé sans sauvegarde. Le moteur MLS utilise encore `OpenMlsRustCrypto::default()` en mémoire ; le coffre n'est pas encore relié au fournisseur SQLite.
 
 ## Architecture cible
 
