@@ -123,11 +123,11 @@ impl Codec for EncryptedCodec {
         let mut encryption_mac = <HmacSha256 as HmacKeyInit>::new_from_slice(master)
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé HMAC invalide"))?;
         encryption_mac.update(b"KOUMA-MLS-DB-ENC-v1");
-        let encryption_key = Zeroizing::new(encryption_mac.finalize().into_bytes());
+        let encryption_key = Zeroizing::new(encryption_mac.finalize().into_bytes().to_vec());
 
         let nonce = Nonce::from_slice(&slice[1..1 + NONCE_BYTES]);
         let ciphertext = &slice[1 + NONCE_BYTES..];
-        let cipher = Aes256Gcm::new_from_slice(&encryption_key)
+        let cipher = Aes256Gcm::new_from_slice(encryption_key.as_slice())
             .map_err(|_| Error::new(ErrorKind::InvalidInput, "Clé AES invalide"))?;
         let plaintext = Zeroizing::new(
             cipher
