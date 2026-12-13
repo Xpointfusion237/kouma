@@ -123,12 +123,16 @@ class MainActivity : Activity() {
             val trustedOrigin = sourceOrigin.scheme == "https" &&
                 sourceOrigin.host == KOUMA_HOST &&
                 (sourceOrigin.port == -1 || sourceOrigin.port == 443)
-            if (!isMainFrame || !trustedOrigin || message.data.length > MAX_BRIDGE_MESSAGE_LENGTH) {
+            if (!isMainFrame || !trustedOrigin || message.type != WebMessageCompat.TYPE_STRING) {
+                return@addWebMessageListener
+            }
+            val messageData = message.data ?: return@addWebMessageListener
+            if (messageData.length > MAX_BRIDGE_MESSAGE_LENGTH) {
                 return@addWebMessageListener
             }
 
             val response = runCatching {
-                val request = JSONObject(message.data)
+                val request = JSONObject(messageData)
                 val requestId = request.optString("id").take(MAX_BRIDGE_ID_LENGTH)
                 if (request.optString("command") == "ping") {
                     JSONObject()
@@ -259,6 +263,11 @@ class MainActivity : Activity() {
     private companion object {
         const val KOUMA_HOST = "kouma.pages.dev"
         const val KOUMA_URL = "https://kouma.pages.dev"
+        const val NATIVE_BRIDGE_NAME = "koumaNative"
+        const val NATIVE_ORIGIN_RULE = "https://kouma.pages.dev"
+        const val BRIDGE_PROTOCOL_VERSION = 1
+        const val MAX_BRIDGE_MESSAGE_LENGTH = 16_384
+        const val MAX_BRIDGE_ID_LENGTH = 64
         const val MEDIA_PERMISSION_REQUEST = 410
         const val FILE_CHOOSER_REQUEST = 411
     }
