@@ -102,8 +102,8 @@ jobs:
         with:
           api-level: 30
           arch: x86_64
-          target: default
-          profile: Nexus 6
+          target: google_apis
+          profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save
