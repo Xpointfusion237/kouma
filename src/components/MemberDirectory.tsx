@@ -41,7 +41,6 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
   setMembers(list);setFollowing((f.data||[]).map(x=>x.following_id));
   setFollowersCount(ownF.count||0);setFollowingCount((f.data||[]).length);
   setOwnPosts((ownP.data||[]) as MemberPost[]);
-  const ids=list.filter(x=>x.avatar_path).map(x=>x.avatar_path!);
   const urls=await Promise.all(list.filter(x=>x.avatar_path).map(async x=>{
    const {data}=await supabase!.storage.from("kouma-avatars").createSignedUrl(x.avatar_path!,3600);
    return [x.id,data?.signedUrl||""] as const;
