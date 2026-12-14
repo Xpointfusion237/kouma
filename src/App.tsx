@@ -19,6 +19,7 @@ import CommunityBoard from "./components/CommunityBoard";
 import KnowledgeHub from "./components/KnowledgeHub";
 import TrustSafetyHub from "./components/TrustSafetyHub";
 import NotificationsHub from "./components/NotificationsHub";
+import TrendingNow from "./components/TrendingNow";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
@@ -442,6 +443,7 @@ export default function App() {
               <a href="#modules" className="hero-cta">Explorer les services <ArrowRight size={16} /></a>
             </div>
           </section>
+          <TrendingNow />
           <div className="home-columns">
             <section className="home-main-column" aria-label="Fil communautaire">
               <div className="home-section-title"><div><span className="eyebrow">VIE LOCALE</span><h2>Votre communauté à Bouaké</h2></div></div>
