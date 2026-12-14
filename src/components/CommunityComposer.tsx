@@ -10,6 +10,7 @@ type FeedPost = {
 };
 type FeedComment = { id: string; post_id: string; author_id: string; body: string; created_at: string; author_name?: string };
 type FeedReaction = { post_id: string; user_id: string; reaction: string };
+type PostReport = { id: string; post_id: string; reporter_id: string; reason: string; details: string; status: string; created_at: string };
 type Props = { userId: string; isModerator: boolean; profile: Profile | null; avatarUrl: string | null; neighborhoodId: string | null };
 
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 16 };
@@ -33,6 +34,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   const [reportReasons, setReportReasons] = useState<Record<string,string>>({});
   const [reportDetails, setReportDetails] = useState<Record<string,string>>({});
   const [reportBusy, setReportBusy] = useState<string | null>(null);
+  const [moderationReports, setModerationReports] = useState<PostReport[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -53,6 +55,10 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       return;
     }
     const rows = (data || []) as unknown as FeedPost[];
+    if (isModerator) {
+      const { data: reportRows } = await supabase.from("community_post_reports").select("id,post_id,reporter_id,reason,details,status,created_at").eq("status","pending").order("created_at",{ascending:true}).limit(100);
+      setModerationReports((reportRows || []) as PostReport[]);
+    }
     setPosts(rows);
     const postIds = rows.map(p => p.id);
     if (postIds.length) {
@@ -90,6 +96,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       .on("postgres_changes", { event: "*", schema: "public", table: "community_posts" }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "community_post_comments" }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "community_post_reactions" }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_post_reports" }, () => void load())
       .subscribe();
     return () => { if (supabase) void supabase.removeChannel(channel); };
   }, [load]);
@@ -142,6 +149,19 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     if (reportError) setError(reportError.code === "23505" ? "Vous avez déjà signalé cette publication." : "Signalement non envoyé. Réessayez.");
     else { setNotice("Signalement transmis à l'équipe de modération."); setReportingPost(null); }
     setReportBusy(null);
+  }
+
+  async function resolveReport(report: PostReport, action: "reviewed" | "dismissed" | "action_taken") {
+    if (!supabase || !isModerator || busy) return;
+    setBusy(true); setError("");
+    if (action === "action_taken") {
+      const { error: postError } = await supabase.from("community_posts").update({ status: "removed" }).eq("id", report.post_id);
+      if (postError) { setError("Impossible de retirer la publication signalée."); setBusy(false); return; }
+    }
+    const { error: reportError } = await supabase.from("community_post_reports").update({ status: action, reviewed_at: new Date().toISOString(), reviewed_by: userId }).eq("id", report.id);
+    if (reportError) setError("Le signalement n'a pas pu être clôturé.");
+    else { setNotice(action === "action_taken" ? "Publication retirée et signalement traité." : "Signalement mis à jour."); await load(); }
+    setBusy(false);
   }
 
   async function removePost(postId: string) {
@@ -227,6 +247,21 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     {notice && <p role="status" style={{ color: "#166534", fontSize: 13, marginBottom: 0 }}>{notice}</p>}
     {error && <p role="alert" style={{ color: "#b91c1c", fontSize: 13, marginBottom: 0 }}>{error}</p>}
   </section>
+  {isModerator && moderationReports.length > 0 && <section style={{ ...panel, marginBottom: 14, borderColor: "#f1c27d" }}>
+    <strong style={{ display: "flex", alignItems: "center", gap: 7, color: "#92400e" }}><ShieldCheck size={17}/> Signalements à examiner ({moderationReports.length})</strong>
+    <div style={{ display: "grid", gap: 9, marginTop: 10 }}>
+      {moderationReports.map(report => <article key={report.id} style={{ background: "#fffbeb", borderRadius: 9, padding: 10 }}>
+        <strong style={{ fontSize: 13 }}>{({spam:"Spam",harassment:"Harcèlement",violence:"Violence ou menace",false_information:"Fausse information",inappropriate:"Contenu inapproprié",other:"Autre"} as Record<string,string>)[report.reason] || "Signalement"}</strong>
+        <p style={{ ...muted, margin: "4px 0" }}>{report.details || "Aucune précision."}</p>
+        <small style={muted}>Publication : {report.post_id.slice(0,8)} · {new Date(report.created_at).toLocaleString("fr-FR")}</small>
+        <div style={{ display:"flex",gap:7,flexWrap:"wrap",marginTop:8 }}>
+          <button type="button" style={primary} disabled={busy} onClick={() => void resolveReport(report,"action_taken")}>Retirer et clôturer</button>
+          <button type="button" style={secondary} disabled={busy} onClick={() => void resolveReport(report,"reviewed")}>Examiner</button>
+          <button type="button" style={secondary} disabled={busy} onClick={() => void resolveReport(report,"dismissed")}>Classer sans suite</button>
+        </div>
+      </article>)}
+    </div>
+  </section>}
   <section aria-label="Publications communautaires" style={{ display: "grid", gap: 12 }}>
     {loading && <p style={muted}>Chargement des publications…</p>}
     {!loading && posts.map(post => {
