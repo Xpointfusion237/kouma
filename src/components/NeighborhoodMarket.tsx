@@ -202,6 +202,24 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
         <div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>ÉCONOMIE LOCALE · BOUAKÉ</span><h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Marché de quartier</h2><p style={{ ...muted, margin: 0 }}>Commerces identifiés, prix affichés et contact direct avec les vendeurs.</p></div>
         <button type="button" onClick={() => void loadData()} disabled={loading} style={{ ...primary, background: "#eef3f8", color: "#1a4d8f" }}><RefreshCw size={15} /> Actualiser</button>
       </div>
+      <section aria-label="Produits récemment publiés" style={{ display: "grid", gap: 11, padding: 15, border: "1px solid #e4eaf2", borderRadius: 13, background: "#f8fafd" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".12em" }}>DÉCOUVERTES LOCALES</span><h3 style={{ margin: "4px 0 0", color: "#172033", font: "800 18px Manrope,sans-serif" }}>À découvrir au marché</h3></div>
+          <span style={{ color: "#687386", fontSize: 11 }}>{publicProducts.length} produit{publicProducts.length > 1 ? "s" : ""} publié{publicProducts.length > 1 ? "s" : ""}</span>
+        </div>
+        <div style={{ display: "flex", gap: 7, overflowX: "auto", paddingBottom: 3 }}>
+          <button type="button" onClick={() => setCategoryFilter("")} aria-pressed={!categoryFilter} style={{ ...primary, minHeight: 32, padding: "6px 12px", borderRadius: 20, whiteSpace: "nowrap", background: !categoryFilter ? "#0861dc" : "#fff", color: !categoryFilter ? "#fff" : "#344054", border: "1px solid #d7dee8" }}>Tout</button>
+          {categories.map(c => <button key={c.id} type="button" onClick={() => setCategoryFilter(c.id)} aria-pressed={categoryFilter === c.id} style={{ ...primary, minHeight: 32, padding: "6px 12px", borderRadius: 20, whiteSpace: "nowrap", background: categoryFilter === c.id ? "#0861dc" : "#fff", color: categoryFilter === c.id ? "#fff" : "#344054", border: "1px solid #d7dee8" }}>{c.name}</button>)}
+        </div>
+        {loading ? <p style={muted}>Chargement des produits publiés…</p> : publicProducts.length === 0 ? <p style={{ ...muted, margin: 0 }}>Aucun produit publié et validé pour le moment. Cette sélection se remplira avec les véritables produits des boutiques vérifiées.</p> :
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 10 }}>
+            {[...publicProducts].filter(p => !categoryFilter || p.category_id === categoryFilter).sort((a,b) => b.created_at.localeCompare(a.created_at)).slice(0,4).map(p => <button key={p.id} type="button" onClick={() => { setContactProduct(p); setContactMessage(""); }} style={{ minWidth: 0, padding: 8, textAlign: "left", border: "1px solid #e4eaf2", borderRadius: 10, background: "#fff", cursor: "pointer", color: "#172033" }}>
+              {p.image_paths?.[0] && signedImages[p.image_paths[0]] ? <img src={signedImages[p.image_paths[0]]} alt={p.name} loading="lazy" style={{ width: "100%", height: 100, objectFit: "cover", borderRadius: 7 }} /> : <div style={{ height: 100, display: "grid", placeItems: "center", borderRadius: 7, color: "#1a4d8f", background: "#eaf1f9" }}><PackagePlus size={25} /></div>}
+              <strong style={{ display: "block", marginTop: 7, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</strong>
+              <span style={{ display: "block", marginTop: 4, color: "#1a4d8f", fontSize: 12, fontWeight: 800 }}>{p.price_xof.toLocaleString("fr-FR")} FCFA</span>
+            </button>)}
+          </div>}
+      </section>
       {error && <p role="alert" style={{ margin: 0, padding: 12, borderRadius: 8, color: "#9b2626", background: "#fff0f0", fontSize: 13 }}>{error}</p>}
       {notice && <p role="status" style={{ margin: 0, padding: 12, borderRadius: 8, color: "#17633c", background: "#edf8f1", fontSize: 13 }}>{notice}</p>}
 
