@@ -24,6 +24,7 @@ const categoryLabels: Record<string, string> = {
   opportunities: "Opportunités",
   knowledge: "Savoirs pratiques",
   trust: "Confiance & sécurité",
+  community: "Communauté",
   system: "Système",
 };
 
