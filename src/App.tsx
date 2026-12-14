@@ -99,9 +99,10 @@ export default function App() {
       setProfile(null);
       return;
     }
+    const client = supabase;
     let active = true;
     setProfileLoading(true);
-    supabase.from("profiles")
+    client.from("profiles")
       .select("id, username, display_name, bio, avatar_path, city, neighborhood_id")
       .eq("id", session.user.id)
       .maybeSingle()
@@ -113,7 +114,7 @@ export default function App() {
           setProfile(data);
           setProfileAvatarUrl(null);
           if (data?.avatar_path) {
-            const { data: avatarData } = await supabase.storage.from("kouma-profiles").createSignedUrl(data.avatar_path, 3600);
+            const { data: avatarData } = await client.storage.from("kouma-profiles").createSignedUrl(data.avatar_path, 3600);
             if (active && avatarData?.signedUrl) setProfileAvatarUrl(avatarData.signedUrl);
           }
           setProfileName(data?.display_name || "");
