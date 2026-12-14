@@ -391,6 +391,7 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <a className="brand" href="#accueil" aria-label="KOUMA accueil"><span className="brand-symbol"><Radio size={22} /></span><span>KOUMA</span></a>
+        <div className="topbar-message"><span>LA PAROLE QUI CIRCULE</span><strong>Votre ville. <em>Votre réseau.</em></strong><small>KOUMA rapproche les habitants, les professionnels et les initiatives locales, même lorsque Internet devient indisponible.</small><a href="#modules">Explorer les services <ArrowRight size={14} /></a></div>
         <div className="city-label"><MapPin size={15} /> BOUAKÉ <span>·</span> VOTRE VILLE, VOTRE RÉSEAU</div>
         <div className="account-actions"><span className="account-email">{session.user.email || session.user.phone || "Compte KOUMA"}</span><button className="signout-button" onClick={handleSignOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={18} /></button></div>
         <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
@@ -410,10 +411,7 @@ export default function App() {
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Écosystème en construction</strong><small>Les services seront activés après leurs tests réels.</small></div></div>
         </aside>
         <main className="content" id="accueil">
-          <section className="hero">
-            <div className="hero-copy"><span className="eyebrow">LA PAROLE QUI CIRCULE</span><h1>Votre ville.<br /><em>Votre réseau.</em></h1><p>KOUMA rapproche les habitants, les professionnels et les initiatives locales. Même lorsque la connexion Internet devient indisponible, notre objectif reste de maintenir le lien.</p><a className="hero-link" href="#modules">Explorer les services <ArrowRight size={17} /></a></div>
-            <div className="hero-visual" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="hero-core"><Radio size={48} /></div><span className="orbit-node node-one" /><span className="orbit-node node-two" /><span className="orbit-node node-three" /><span className="visual-label">MESH · FONDATION EN COURS</span></div>
-          </section>
+          <AroundYou neighborhoodId={profile.neighborhood_id || null} />
           <NotificationsHub userId={session.user.id} />
           <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
           <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
@@ -424,7 +422,6 @@ export default function App() {
           <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
-          <AroundYou neighborhoodId={profile.neighborhood_id || null} />
           <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les annonces et contenus soumis restent soumis aux règles de validation.</p></div><span className="section-count">13 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
