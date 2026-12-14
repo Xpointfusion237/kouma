@@ -227,18 +227,18 @@ export default function App() {
     };
   }, [session?.user?.id]);
 
-  async function handleProfileSave(event: FormEvent<HTMLFormElement>) {
+  async function handleProfileSave(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
-    if (!supabase || !session?.user?.id || profileSaving) return;
+    if (!supabase || !session?.user?.id || profileSaving) return false;
     const username = profileUsername.trim().toLowerCase();
     const name = profileName.trim();
     if (!/^[a-z0-9_.]{3,30}$/.test(username)) {
       setProfileError("L'identifiant doit contenir 3 à 30 caractères : lettres, chiffres, point ou tiret bas.");
-      return;
+      return false;
     }
     if (name.length < 1 || name.length > 80 || profileBio.length > 500) {
       setProfileError("Vérifiez le nom affiché (1 à 80 caractères) et la présentation (500 caractères maximum).");
-      return;
+      return false;
     }
     setProfileSaving(true);
     setProfileError("");
@@ -255,6 +255,7 @@ export default function App() {
       setProfile(data);
     }
     setProfileSaving(false);
+    return !saveError;
   }
 
   async function handleAuth(event: FormEvent<HTMLFormElement>) {
@@ -503,7 +504,7 @@ export default function App() {
             {openDropdown === "profile" && <section className="topbar-dropdown profile-dropdown" id="kouma-profile-dropdown" aria-label="Menu du profil">
               <div className="profile-dropdown-summary"><strong>{profile?.display_name || "Membre KOUMA"}</strong><small>@{profile?.username || "identifiant à définir"}</small></div>
               <button type="button" onClick={() => { setOpenDropdown(null); setShowProfileModal(true); }}>Modifier mon profil</button>
-              <a href="#profil" onClick={() => setOpenDropdown(null)}>Voir mon espace profil</a>
+              <button type="button" onClick={() => { setOpenDropdown(null); setShowProfileModal(true); }}>Voir mon profil</button>
               <button type="button" className="dropdown-signout" onClick={() => { setOpenDropdown(null); void handleSignOut(); }}><LogOut size={15} /> Se déconnecter</button>
             </section>}
           </div>
@@ -529,7 +530,7 @@ export default function App() {
           <a className="side-link" href="#entraide" onClick={() => setMenuOpen(false)}><HandHeart size={18} /> Entraide</a>
           <a className="side-link" href="#mobilite" onClick={() => setMenuOpen(false)}><Compass size={18} /> Mobilité</a>
           <a className="side-link" href="#modules" onClick={() => setMenuOpen(false)}><Users size={18} /> KOUMA AI <span className="coming-soon">Bientôt</span></a>
-          <a className="side-link" href="#profil" onClick={() => setMenuOpen(false)}><UserRound size={18} /> Profil</a>
+          <a className="side-link" href="#accueil" onClick={event => { event.preventDefault(); setMenuOpen(false); setShowProfileModal(true); }}><UserRound size={18} /> Profil</a>
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Mesh communautaire</strong><small>La proximité continue de se développer, même sans Internet.</small></div></div>
           <div className="sidebar-city"><div className="sidebar-city-visual" aria-hidden="true"><MapPin size={28} /></div><strong>Bouaké</strong><small>Notre ville, notre force</small></div>
         </aside>
@@ -571,7 +572,7 @@ export default function App() {
           {error && <p className="auth-message error">{error}</p>}
           <footer className="app-footer">
             <div className="footer-brand"><span className="footer-mark"><Radio size={31} /></span><div><strong>KOUMA</strong><small>La parole qui circule.</small></div></div>
-            <div className="footer-column"><strong>Liens utiles</strong><a href="#accueil">Accueil</a><a href="#modules">Nos services</a><a href="#profil">Mon profil</a></div>
+            <div className="footer-column"><strong>Liens utiles</strong><a href="#accueil">Accueil</a><a href="#modules">Nos services</a><a href="#accueil" onClick={event => { event.preventDefault(); setShowProfileModal(true); }}>Mon profil</a></div>
             <div className="footer-column"><strong>Nos partenaires</strong><a href="https://xpointfusion.org" target="_blank" rel="noreferrer">XpointFusion.org</a><a href="https://glovoapp.com" target="_blank" rel="noreferrer">Glovo</a><a href="https://yango.com" target="_blank" rel="noreferrer">Yango</a></div>
             <div className="footer-column"><strong>KOUMA</strong><span>Bouaké · Côte d’Ivoire</span><span>Connecter les personnes, même sans Internet.</span></div>
             <div className="footer-bottom"><span>© {new Date().getFullYear()} KOUMA</span><span>Ensemble, faisons de KOUMA un réseau utile à tous.</span></div>
@@ -582,7 +583,7 @@ export default function App() {
         <div className="kouma-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowProfileModal(false); }}>
           <section className="kouma-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
             <div className="kouma-modal-header"><div><span>ESPACE PERSONNEL</span><h2 id="profile-modal-title">Modifier mon profil</h2></div><button type="button" className="kouma-modal-close" onClick={() => setShowProfileModal(false)} aria-label="Fermer"><X size={19} /></button></div>
-            <form className="profile-modal-form" onSubmit={async event => { await handleProfileSave(event); }}>
+            <form className="profile-modal-form" onSubmit={async event => { const saved = await handleProfileSave(event); if (saved) setShowProfileModal(false); }}>
               <label>Nom affiché<input value={profileName} onChange={event => setProfileName(event.target.value)} minLength={1} maxLength={80} required /></label>
               <label>Identifiant KOUMA<input value={profileUsername} onChange={event => setProfileUsername(event.target.value)} minLength={3} maxLength={30} required /></label>
               <label>Présentation<textarea value={profileBio} onChange={event => setProfileBio(event.target.value)} maxLength={500} rows={4} /></label>
@@ -597,7 +598,7 @@ export default function App() {
         <a href="#autour-de-vous"><Compass size={19} /><span>Explorer</span></a>
         <a className="mobile-publish" href="#annonces-evenements" aria-label="Publier"><span>+</span></a>
         <a href="#messages"><MessageCircle size={19} /><span>Messages</span></a>
-        <a href="#profil"><UserRound size={19} /><span>Profil</span></a>
+        <a href="#accueil" onClick={event => { event.preventDefault(); setShowProfileModal(true); }}><UserRound size={19} /><span>Profil</span></a>
       </nav>
     </div>
   );
