@@ -169,11 +169,16 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     if (!window.confirm("Supprimer cette publication ? Cette action est définitive.")) return;
     setBusy(true);
     const post = posts.find(p => p.id === postId);
-    const { error: removeError } = await supabase.from("community_posts").update({ status: "removed" }).eq("id", postId);
-    if (removeError) setError("Suppression refusée.");
+    const isOwner = post?.author_id === userId;
+    const result = isOwner
+      ? await supabase.from("community_posts").delete().eq("id", postId)
+      : isModerator
+        ? await supabase.from("community_posts").update({ status: "removed", updated_at: new Date().toISOString() }).eq("id", postId)
+        : { error: new Error("Action non autorisée") };
+    if (result.error) setError("Suppression refusée.");
     else {
       if (post?.media_path) await supabase.storage.from("kouma-posts").remove([post.media_path]);
-      setNotice("Publication retirée du fil."); await load();
+      setNotice(isOwner ? "Votre publication a été supprimée." : "Publication retirée du fil."); await load();
     }
     setBusy(false);
   }
