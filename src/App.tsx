@@ -417,7 +417,7 @@ export default function App() {
           <a className="side-link" href="#modules" onClick={() => setMenuOpen(false)}><Users size={18} /> KOUMA AI <span className="coming-soon">Bientôt</span></a>
           <a className="side-link" href="#profil" onClick={() => setMenuOpen(false)}><UserRound size={18} /> Profil</a>
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Mesh communautaire</strong><small>La proximité continue de se développer, même sans Internet.</small></div></div>
-          <div className="sidebar-city"><img src="/assets/splash/splash-background.png" alt="Bouaké" /><strong>Bouaké</strong><small>Notre ville, notre force</small></div>
+          <div className="sidebar-city"><div className="sidebar-city-visual" aria-hidden="true"><MapPin size={28} /></div><strong>Bouaké</strong><small>Notre ville, notre force</small></div>
         </aside>
         <main className="content" id="accueil">
           <section className="home-hero">
