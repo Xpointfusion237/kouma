@@ -408,7 +408,7 @@ export default function App() {
           <p className="side-caption">VOTRE ESPACE</p>
           <a className="side-link active" href="#accueil" onClick={() => setMenuOpen(false)}><Activity size={18} /> Accueil</a>
           <a className="side-link" href="#autour-de-vous" onClick={() => setMenuOpen(false)}><Compass size={18} /> Explorer</a>
-          <a className="side-link" href="#notifications" onClick={() => setMenuOpen(false)}><MessageCircle size={18} /> Messages</a>
+          <a className="side-link" href="#messages" onClick={() => setMenuOpen(false)}><MessageCircle size={18} /> Messages</a>
           <a className="side-link" href="#marche-quartier" onClick={() => setMenuOpen(false)}><ShoppingBag size={18} /> Marché</a>
           <a className="side-link" href="#annonces-evenements" onClick={() => setMenuOpen(false)}><CalendarDays size={18} /> Événements</a>
           <a className="side-link" href="#annonces-evenements" onClick={() => setMenuOpen(false)}><Radio size={18} /> Annonces</a>
@@ -431,25 +431,25 @@ export default function App() {
           <div className="home-columns">
             <section className="home-main-column" aria-label="Fil communautaire">
               <div className="home-section-title"><div><span className="eyebrow">VIE LOCALE</span><h2>Votre communauté à Bouaké</h2></div></div>
-              <AroundYou neighborhoodId={profile.neighborhood_id || null} />
-              <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} />
+              <div id="autour-de-vous"><AroundYou neighborhoodId={profile.neighborhood_id || null} /></div>
+              <div id="annonces-evenements"><CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} /></div>
               <section id="profil" className="profile-summary"><div className="profile-summary-avatar"><UserRound size={22} /></div><div><strong>{profile.display_name || "Mon profil KOUMA"}</strong><small>@{profile.username || "membre"}</small></div><a href="#profil">Profil membre</a></section>
             </section>
             <aside className="home-context-column" aria-label="Informations et services">
-              <NotificationsHub userId={session.user.id} />
+              <div id="notifications"><NotificationsHub userId={session.user.id} /></div>
               <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
-              <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
+              <div id="entraide"><SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} /></div>
               <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
               <KnowledgeHub userId={session.user.id} />
               <TrustSafetyHub userId={session.user.id} isTrustStaff={isTrustStaff} />
-              <ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
+              <div id="services"><ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></div>
               <div id="marche-quartier"><NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></div>
               <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
               <div id="mobilite"><CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></div>
             </aside>
           </div>
           <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les fonctions en développement sont signalées clairement.</p></div><span className="section-count">14 ESPACES</span></section>
-          <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
+          <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article id={module.name === "Messages" ? "messages" : undefined} className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
           {error && <p className="auth-message error">{error}</p>}
           <footer className="app-footer"><span>KOUMA · La parole qui circule.</span><span>XpointFusion.org · Bouaké, Côte d’Ivoire</span></footer>
@@ -459,7 +459,7 @@ export default function App() {
         <a className="active" href="#accueil"><Activity size={19} /><span>Accueil</span></a>
         <a href="#autour-de-vous"><Compass size={19} /><span>Explorer</span></a>
         <a className="mobile-publish" href="#annonces-evenements" aria-label="Publier"><span>+</span></a>
-        <a href="#notifications"><MessageCircle size={19} /><span>Messages</span></a>
+        <a href="#messages"><MessageCircle size={19} /><span>Messages</span></a>
         <a href="#profil"><UserRound size={19} /><span>Profil</span></a>
       </nav>
     </div>
