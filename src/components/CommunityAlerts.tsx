@@ -60,7 +60,23 @@ export default function CommunityAlerts({ userId, neighborhoodId, isAdmin }: Pro
     setLoading(false);
   }, [userId]);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    void loadData();
+    const client = supabase;
+    if (!client) return;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void loadData(); }, 350);
+    };
+    const channel = client.channel(`community-alerts-live:${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_alerts" }, scheduleRefresh)
+      .subscribe();
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void client.removeChannel(channel);
+    };
+  }, [loadData, userId]);
 
   const visibleAlerts = useMemo(() => alerts.filter(item => {
     const active = new Date(item.expires_at).getTime() > Date.now();
