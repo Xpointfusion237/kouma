@@ -74,7 +74,6 @@ class BleMeshController(
     }
 
     private fun startAfterPermission(reply: WebMessageReplyProxy, requestId: String) {
-        val controller = BleMeshDiscovery(activity) { }
         val instance = object : BleMeshDiscovery.Listener {
             override fun onPeerDiscovered(sessionNonce: ByteArray, rssi: Int) {
                 val nonceHex = sessionNonce.joinToString("") { "%02x".format(it) }
