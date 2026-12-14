@@ -56,7 +56,8 @@ export default function AroundYou({ neighborhoodId }: Props) {
       supabase.from("solidarity_posts").select("id,title,description,city,neighborhood_id,post_type,category,urgency,created_at").in("status", ["open", "in_progress"]).eq("city", "Bouaké").order("created_at", { ascending: false }).limit(100),
       supabase.from("opportunities").select("id,title,description,city,neighborhood_id,location_label,opportunity_type,category_id,work_mode,contract_type,application_deadline,created_at").eq("status", "published").eq("moderation_status", "approved").eq("city", "Bouaké").or(`application_deadline.is.null,application_deadline.gte.${new Date().toISOString().slice(0,10)}`).order("published_at", { ascending: false }).limit(100),
       supabase.from("opportunity_categories").select("id,name").eq("is_active", true),
-      supabase.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name")
+      supabase.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name"),
+      profilesRequest
     ]);
     if (shops.error || products.error || providers.error || alerts.error || mobility.error || solidarity.error || opportunities.error || opportunityCategories.error || areas.error || profiles.error) {
       setError("Certaines ressources ne sont pas accessibles. Vérifiez les droits de lecture Supabase.");
