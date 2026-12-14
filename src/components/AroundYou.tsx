@@ -212,7 +212,6 @@ export default function AroundYou({ neighborhoodId }: Props) {
         <div>
           <span style={{ color: "#d97706", fontSize: 11, fontWeight: 800, letterSpacing: 1.2 }}>DÉCOUVERTE GÉOGRAPHIQUE</span>
           <h2 style={{ color: "#172033", fontSize: 24, margin: "6px 0" }}>Autour de vous</h2>
-          <p style={{ ...muted, margin: 0 }}>Explorez les ressources communautaires disponibles à Bouaké.</p>
         </div>
         <button style={button} onClick={() => void load()} disabled={loading}><RefreshCw size={16} /> Actualiser</button>
       </div>
