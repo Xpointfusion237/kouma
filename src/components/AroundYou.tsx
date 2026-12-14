@@ -72,8 +72,9 @@ export default function AroundYou({ neighborhoodId }: Props) {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase.channel("around-you-live")
+    const client = supabase;
+    if (!client) return;
+    const channel = client.channel("around-you-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "market_shops" }, () => { void load(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "service_providers" }, () => { void load(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "community_alerts" }, () => { void load(); })
@@ -81,7 +82,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
       .on("postgres_changes", { event: "*", schema: "public", table: "solidarity_posts" }, () => { void load(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "opportunities" }, () => { void load(); })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => { void client.removeChannel(channel); };
   }, [load]);
 
   useEffect(() => {
