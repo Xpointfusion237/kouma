@@ -56,6 +56,41 @@ export default function NotificationsHub({ userId }: { userId: string }) {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Notifications en direct : la publication supabase_realtime contient déjà
+  // cette table et la politique RLS limite chaque membre à ses propres lignes.
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !userId) return;
+
+    const channel = client
+      .channel(`notifications:${userId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` },
+        (payload) => {
+          const incoming = payload.new as NotificationRow;
+          if (!incoming?.id || incoming.recipient_id !== userId) return;
+          setItems((current) => current.some((item) => item.id === incoming.id)
+            ? current
+            : [incoming, ...current].slice(0, 100));
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` },
+        (payload) => {
+          const updated = payload.new as NotificationRow;
+          if (!updated?.id || updated.recipient_id !== userId) return;
+          setItems((current) => current.map((item) => item.id === updated.id ? updated : item));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [userId]);
+
   const unreadCount = useMemo(() => items.filter(item => !item.read_at).length, [items]);
   const visibleItems = useMemo(
     () => filter === "unread" ? items.filter(item => !item.read_at) : items,
