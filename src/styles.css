@@ -227,11 +227,11 @@ a { color: inherit; text-decoration: none; }
 .sidebar-note { margin-top:22px; background:#edf5ff; border-color:#d7e7fa; }
 .sidebar-note strong { color:#1a4d8f; }
 .sidebar-city { display:grid; gap:4px; margin-top:14px; overflow:hidden; border:1px solid #dce5ef; border-radius:10px; text-align:center; background:#fff; }
-.sidebar-city img { width:100%; height:88px; object-fit:cover; }
+.sidebar-city-visual { width:100%; height:88px; display:grid; place-items:center; color:#ffad32; background:linear-gradient(135deg,#173f70,#2865a5); }
 .sidebar-city strong { color:#1a4d8f; font-size:13px; }
 .sidebar-city small { padding-bottom:10px; color:#687386; font-size:10px; }
 .content { padding:18px clamp(14px,2vw,28px) 24px; }
-.home-hero { min-height:205px; display:flex; align-items:center; padding:28px clamp(22px,3vw,38px); border-radius:12px; color:#fff; background:linear-gradient(90deg,rgba(7,35,76,.88),rgba(15,65,122,.5)),url("/assets/splash/splash-background.png") center 48%/cover; overflow:hidden; }
+.home-hero { min-height:205px; display:flex; align-items:center; padding:28px clamp(22px,3vw,38px); border-radius:12px; color:#fff; background:linear-gradient(105deg,#173f70 0%,#1a4d8f 68%,#2865a5 100%); overflow:hidden; }
 .home-hero-copy { max-width:680px; }
 .home-hero-copy > span { color:#fff; font-size:10px; font-weight:800; letter-spacing:.1em; }
 .home-hero h1 { margin:8px 0; font:800 clamp(28px,3vw,42px)/1.08 "Manrope",sans-serif; letter-spacing:-.04em; }
