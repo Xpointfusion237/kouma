@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, Video, MapPin, Send, X, UserRound, LoaderCircle, RefreshCw } from "lucide-react";
+import { ImagePlus, Video, MapPin, Send, X, UserRound, LoaderCircle, RefreshCw, Heart, MessageCircle } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Profile = { display_name?: string | null; username?: string | null; avatar_path?: string | null };
@@ -8,6 +8,8 @@ type FeedPost = {
   city: string; visibility: "city" | "neighborhood"; created_at: string;
   profiles?: { display_name?: string | null; username?: string | null; avatar_path?: string | null } | null;
 };
+type FeedComment = { id: string; post_id: string; author_id: string; body: string; created_at: string; author_name?: string };
+type FeedReaction = { post_id: string; user_id: string; reaction: string };
 type Props = { userId: string; profile: Profile | null; avatarUrl: string | null; neighborhoodId: string | null };
 
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 16 };
@@ -23,6 +25,10 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
+  const [comments, setComments] = useState<FeedComment[]>([]);
+  const [reactions, setReactions] = useState<FeedReaction[]>([]);
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [commentBusy, setCommentBusy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -44,6 +50,22 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
     }
     const rows = (data || []) as unknown as FeedPost[];
     setPosts(rows);
+    const postIds = rows.map(p => p.id);
+    if (postIds.length) {
+      const [{ data: commentRows }, { data: reactionRows }] = await Promise.all([
+        supabase.from("community_post_comments").select("id,post_id,author_id,body,created_at").in("post_id", postIds).order("created_at", { ascending: true }).limit(300),
+        supabase.from("community_post_reactions").select("post_id,user_id,reaction").in("post_id", postIds)
+      ]);
+      const rawComments = (commentRows || []) as FeedComment[];
+      const authorIds = [...new Set(rawComments.map(x => x.author_id))];
+      let names: Record<string, string> = {};
+      if (authorIds.length) {
+        const { data: authorProfiles } = await supabase.from("profiles").select("id,display_name,username").in("id", authorIds);
+        names = Object.fromEntries((authorProfiles || []).map((p: {id:string;display_name?:string|null;username?:string|null}) => [p.id, p.display_name || p.username || "Membre KOUMA"]));
+      }
+      setComments(rawComments.map(x => ({ ...x, author_name: names[x.author_id] || "Membre KOUMA" })));
+      setReactions((reactionRows || []) as FeedReaction[]);
+    } else { setComments([]); setReactions([]); }
     const mediaEntries = await Promise.all(rows.filter(p => p.media_path).map(async p => {
       const { data: signed } = await supabase!.storage.from("kouma-posts").createSignedUrl(p.media_path!, 3600);
       return [p.id, signed?.signedUrl || ""] as const;
@@ -62,6 +84,8 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
     if (!supabase) return;
     const channel = supabase.channel("community-posts-feed")
       .on("postgres_changes", { event: "*", schema: "public", table: "community_posts" }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_post_comments" }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_post_reactions" }, () => void load())
       .subscribe();
     return () => { if (supabase) void supabase.removeChannel(channel); };
   }, [load]);
@@ -78,6 +102,30 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
     if (!valid) { setError(kind === "image" ? "Formats photo acceptés : JPG, PNG ou WebP." : "Format vidéo accepté : MP4."); return; }
     if (next.size > 50 * 1024 * 1024) { setError("Le fichier dépasse la limite de 50 Mo."); return; }
     setError(""); setFile(next);
+  }
+
+  async function addComment(postId: string) {
+    const text = (commentDrafts[postId] || "").trim();
+    if (!supabase || !text || commentBusy) return;
+    if (text.length > 1000) { setError("Un commentaire ne peut pas dépasser 1 000 caractères."); return; }
+    setCommentBusy(postId); setError("");
+    const { error: commentError } = await supabase.from("community_post_comments").insert({ post_id: postId, author_id: userId, body: text });
+    if (commentError) setError("Commentaire non envoyé. Réessayez.");
+    else { setCommentDrafts(current => ({ ...current, [postId]: "" })); await load(); }
+    setCommentBusy(null);
+  }
+
+  async function toggleLike(postId: string) {
+    if (!supabase) return;
+    const current = reactions.find(r => r.post_id === postId && r.user_id === userId);
+    if (current) {
+      const { error: removeError } = await supabase.from("community_post_reactions").delete().eq("post_id", postId).eq("user_id", userId);
+      if (removeError) setError("Impossible de retirer votre réaction.");
+    } else {
+      const { error: addError } = await supabase.from("community_post_reactions").insert({ post_id: postId, user_id: userId, reaction: "like" });
+      if (addError) setError("Impossible d'ajouter votre réaction.");
+    }
+    await load();
   }
 
   async function publish() {
@@ -168,6 +216,22 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
         {mediaUrls[post.id] && (post.media_type === "video"
           ? <video src={mediaUrls[post.id]} controls playsInline preload="metadata" style={{ display: "block", width: "100%", maxHeight: 460, objectFit: "contain", borderRadius: 10, background: "#0f172a" }} />
           : <img src={mediaUrls[post.id]} alt="Photo publiée dans la communauté" loading="lazy" style={{ display: "block", width: "100%", maxHeight: 460, objectFit: "contain", borderRadius: 10, background: "#f1f5f9" }} />)}
+        <div style={{ display: "flex", gap: 12, borderTop: "1px solid #e8edf3", marginTop: 13, paddingTop: 11 }}>
+          <button type="button" onClick={() => void toggleLike(post.id)} style={{ ...secondary, color: reactions.some(r => r.post_id === post.id && r.user_id === userId) ? "#d13b52" : "#1a4d8f" }}>
+            <Heart size={16} fill={reactions.some(r => r.post_id === post.id && r.user_id === userId) ? "currentColor" : "none"} /> J'aime · {reactions.filter(r => r.post_id === post.id).length}
+          </button>
+          <span style={{ ...muted, display: "inline-flex", alignItems: "center", gap: 5 }}><MessageCircle size={16} /> {comments.filter(x => x.post_id === post.id).length} commentaire(s)</span>
+        </div>
+        <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+          {comments.filter(x => x.post_id === post.id).map(comment => <div key={comment.id} style={{ background: "#f5f7fa", borderRadius: 10, padding: "8px 11px" }}>
+            <strong style={{ fontSize: 13, color: "#172033" }}>{comment.author_name}</strong>
+            <p style={{ margin: "3px 0 0", color: "#263445", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 14 }}>{comment.body}</p>
+          </div>)}
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input value={commentDrafts[post.id] || ""} onChange={e => setCommentDrafts(current => ({ ...current, [post.id]: e.target.value.slice(0,1000) }))} placeholder="Écrire un commentaire…" aria-label="Écrire un commentaire" style={{ flex: 1, minWidth: 0, border: "1px solid #dbe3ed", borderRadius: 20, padding: "10px 13px", font: "inherit" }} />
+            <button type="button" style={primary} disabled={commentBusy === post.id || !(commentDrafts[post.id] || "").trim()} onClick={() => void addComment(post.id)}>{commentBusy === post.id ? <LoaderCircle size={16} /> : <Send size={16} />}</button>
+          </div>
+        </div>
       </article>;
     })}
     {!loading && posts.length === 0 && <div style={{ ...panel, textAlign: "center", padding: 24 }}><strong>Le fil commence ici.</strong><p style={muted}>Partagez une information, une photo ou une vidéo avec votre communauté de Bouaké.</p></div>}
