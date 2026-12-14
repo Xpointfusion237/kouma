@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
-import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertTriangle, Route, ExternalLink, HandHeart, Briefcase, Users, Package } from "lucide-react";
+import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertTriangle, Route, ExternalLink, HandHeart, Briefcase, Users, Package, Megaphone, CalendarDays } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { startNativeMeshDiscovery, stopNativeMeshDiscovery, getNativeMeshDiscoveryState, onNativeMeshPeer, onNativeMeshError, type NativeMeshPeer } from "../lib/nativeMesh";
 
 type Neighborhood = { id: string; name: string };
-type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
+type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member" | "announcement" | "event"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
 type Props = { neighborhoodId: string | null };
 
 const kinds = [
@@ -17,7 +17,9 @@ const kinds = [
   { id: "mobility", label: "Mobilité", icon: Route },
   { id: "solidarity", label: "Entraide", icon: HandHeart },
   { id: "opportunity", label: "Opportunités", icon: Briefcase },
-  { id: "member", label: "Koumayeurs", icon: Users }
+  { id: "member", label: "Koumayeurs", icon: Users },
+  { id: "announcement", label: "Annonces", icon: Megaphone },
+  { id: "event", label: "Événements", icon: CalendarDays }
 ] as const;
 
 const panel: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18 };
@@ -47,7 +49,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
     const profilesRequest = authData.user
       ? supabase.from("profiles").select("id,username,display_name,bio,city,neighborhood_id,is_verified").eq("is_discoverable", true).eq("city", "Bouaké").limit(100)
       : Promise.resolve({ data: [], error: null });
-    const [shops, products, providers, alerts, mobility, solidarity, opportunities, opportunityCategories, areas, profiles] = await Promise.all([
+    const [shops, products, providers, alerts, mobility, solidarity, opportunities, opportunityCategories, areas, profiles, announcements, events] = await Promise.all([
       supabase.from("market_shops").select("id,name,description,neighborhood_id,location_label,public_latitude,public_longitude,created_at").eq("verification_status", "verified").eq("shop_status", "active").limit(100),
       supabase.from("market_products").select("id,name,description,price_xof,stock_status,created_at,shop:market_shops!inner(name,neighborhood_id,location_label,public_latitude,public_longitude)").eq("publication_status", "published").limit(100),
       supabase.from("service_providers").select("id,display_title,description,neighborhood_id,city,public_latitude,public_longitude,created_at").eq("verification_status", "verified").eq("city", "Bouaké").limit(100),
@@ -57,9 +59,11 @@ export default function AroundYou({ neighborhoodId }: Props) {
       supabase.from("opportunities").select("id,title,description,city,neighborhood_id,location_label,opportunity_type,category_id,work_mode,contract_type,application_deadline,created_at").eq("status", "published").eq("moderation_status", "approved").eq("city", "Bouaké").or(`application_deadline.is.null,application_deadline.gte.${new Date().toISOString().slice(0,10)}`).order("published_at", { ascending: false }).limit(100),
       supabase.from("opportunity_categories").select("id,name").eq("is_active", true),
       supabase.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name"),
-      profilesRequest
+      profilesRequest,
+      supabase.from("community_announcements").select("id,title,body,neighborhood_id,visibility,expires_at,created_at").eq("status", "published").gt("expires_at", new Date().toISOString()).eq("city", "Bouaké").order("created_at", { ascending: false }).limit(100),
+      supabase.from("community_events").select("id,title,description,venue,neighborhood_id,visibility,starts_at,ends_at").eq("status", "published").gt("ends_at", new Date().toISOString()).eq("city", "Bouaké").order("starts_at", { ascending: true }).limit(100)
     ]);
-    if (shops.error || products.error || providers.error || alerts.error || mobility.error || solidarity.error || opportunities.error || opportunityCategories.error || areas.error || profiles.error) {
+    if (shops.error || products.error || providers.error || alerts.error || mobility.error || solidarity.error || opportunities.error || opportunityCategories.error || areas.error || profiles.error || announcements.error || events.error) {
       setError("Certaines ressources ne sont pas accessibles. Vérifiez les droits de lecture Supabase.");
     }
     const names = new Map((areas.data || []).map((n: any) => [n.id, n.name]));
@@ -72,7 +76,9 @@ export default function AroundYou({ neighborhoodId }: Props) {
       ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "mobility" as const, createdAt: x.created_at, latitude: x.public_latitude, longitude: x.public_longitude })),
       ...(solidarity.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description, area: names.get(x.neighborhood_id) || x.city || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "solidarity" as const, createdAt: x.created_at, tag: `${x.post_type === "request" ? "Demande" : "Offre"} · ${x.category} · ${x.urgency === "urgent" ? "Urgent" : x.urgency === "low" ? "Faible priorité" : "Normal"}` })),
       ...(opportunities.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description, area: x.location_label || names.get(x.neighborhood_id) || x.city || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "opportunity" as const, createdAt: x.created_at, tag: `${categoryNames.get(x.category_id) || "Opportunité"} · ${x.opportunity_type} · ${x.work_mode}${x.contract_type ? ` · ${x.contract_type}` : ""}${x.application_deadline ? ` · limite ${new Date(`${x.application_deadline}T00:00:00`).toLocaleDateString("fr-FR")}` : ""}` })),
-      ...(profiles.data || []).map((x: any) => ({ id: x.id, title: x.display_name || x.username || "Koumayeur", detail: x.bio || (x.username ? `@${x.username}` : "Membre de la communauté KOUMA"), area: names.get(x.neighborhood_id) || x.city || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "member" as const, createdAt: undefined, tag: x.is_verified ? "Profil vérifié · découverte activée" : "Profil public · découverte activée" }))
+      ...(profiles.data || []).map((x: any) => ({ id: x.id, title: x.display_name || x.username || "Koumayeur", detail: x.bio || (x.username ? `@${x.username}` : "Membre de la communauté KOUMA"), area: names.get(x.neighborhood_id) || x.city || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "member" as const, createdAt: undefined, tag: x.is_verified ? "Profil vérifié · découverte activée" : "Profil public · découverte activée" })),
+      ...(announcements.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.body, area: names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "announcement" as const, createdAt: x.created_at, tag: `Annonce communautaire · expire le ${new Date(x.expires_at).toLocaleDateString("fr-FR")}` })),
+      ...(events.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: `${x.description} · Lieu : ${x.venue}`, area: names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "event" as const, createdAt: x.starts_at, tag: `Événement · ${new Date(x.starts_at).toLocaleString("fr-FR")}` }))
     ];
     mapped.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     setPlaces(mapped);
@@ -94,6 +100,8 @@ export default function AroundYou({ neighborhoodId }: Props) {
       .on("postgres_changes", { event: "*", schema: "public", table: "mobility_reports" }, () => { void load(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "solidarity_posts" }, () => { void load(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "opportunities" }, () => { void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_announcements" }, () => { void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_events" }, () => { void load(); })
       .subscribe();
     return () => { void client.removeChannel(channel); };
   }, [load]);
@@ -237,7 +245,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
               <p style={{ ...muted, margin: "9px 0 4px" }}>{place.detail}</p>
               <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={13} />{place.area}</small>
               {routeLink(place) && <a href={routeLink(place)!} target="_blank" rel="noreferrer" style={{ ...button, marginTop: 10, minHeight: 36, textDecoration: "none" }}><Route size={15} /> Calculer l’itinéraire</a>}
-              {place.kind !== "opportunity" && place.kind !== "member" && place.kind !== "product" && <button type="button" title="Ouvrir le formulaire de signalement privé" onClick={() => { window.dispatchEvent(new CustomEvent("kouma-report-target", { detail: { targetType: place.kind === "shop" ? "market_shop" : place.kind === "service" ? "service_provider" : place.kind === "alert" ? "community_alert" : place.kind === "mobility" ? "mobility_report" : "solidarity_post", targetId: place.id } })); document.getElementById("confiance-securite")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ ...button, marginTop: 9, minHeight: 36 }}><AlertTriangle size={14} /> Signaler cet élément</button>}
+              {place.kind !== "opportunity" && place.kind !== "member" && place.kind !== "product" && place.kind !== "announcement" && place.kind !== "event" && <button type="button" title="Ouvrir le formulaire de signalement privé" onClick={() => { window.dispatchEvent(new CustomEvent("kouma-report-target", { detail: { targetType: place.kind === "shop" ? "market_shop" : place.kind === "service" ? "service_provider" : place.kind === "alert" ? "community_alert" : place.kind === "mobility" ? "mobility_report" : "solidarity_post", targetId: place.id } })); document.getElementById("confiance-securite")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ ...button, marginTop: 9, minHeight: 36 }}><AlertTriangle size={14} /> Signaler cet élément</button>}
               {gps && !routeLink(place) && (place.kind === "shop" || place.kind === "service" || place.kind === "mobility") && <p style={{ ...muted, margin: "8px 0 0" }}>Position publique du lieu non renseignée.</p>}
             </article>;
           })}
