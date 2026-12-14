@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 
 type Member = { id:string; username:string|null; display_name:string; bio:string; city:string; avatar_path:string|null; is_verified:boolean; };
 type Props = { userId:string; profile:Member|null; avatarUrl:string|null };
-type MemberPost = { id:string; body:string; media_type:string; created_at:string };
+type MemberPost = { id:string; body:string; media_type:string|null; media_path:string|null; created_at:string };
 
 const panel:React.CSSProperties={background:"#fff",border:"1px solid #e2e8f0",borderRadius:14,padding:16};
 const muted:React.CSSProperties={color:"#64748b",fontSize:13,lineHeight:1.5};
@@ -19,6 +19,8 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
  const [ownPosts,setOwnPosts]=useState<MemberPost[]>([]);
  const [selected,setSelected]=useState<Member|null>(null);
  const [selectedPosts,setSelectedPosts]=useState<MemberPost[]>([]);
+ const [ownMediaUrls,setOwnMediaUrls]=useState<Record<string,string>>({});
+ const [selectedMediaUrls,setSelectedMediaUrls]=useState<Record<string,string>>({});
  const [selectedFollowers,setSelectedFollowers]=useState(0);
  const [selectedFollowing,setSelectedFollowing]=useState(0);
  const [selectedFollowed,setSelectedFollowed]=useState(false);
@@ -34,13 +36,16 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
    supabase.from("profiles").select("id,username,display_name,bio,city,avatar_path,is_verified").eq("is_discoverable",true).neq("id",userId).order("display_name").limit(40),
    supabase.from("member_follows").select("following_id").eq("follower_id",userId),
    supabase.from("member_follows").select("follower_id", {count:"exact",head:true}).eq("following_id",userId),
-   supabase.from("community_posts").select("id,body,media_type,created_at").eq("author_id",userId).eq("status","published").order("created_at",{ascending:false}).limit(20)
+   supabase.from("community_posts").select("id,body,media_type,media_path,created_at").eq("author_id",userId).eq("status","published").order("created_at",{ascending:false}).limit(20)
   ]);
   if(m.error||f.error||ownF.error||ownP.error)setError("Certaines informations de membres ne sont pas disponibles.");
   const list=(m.data||[]) as Member[];
   setMembers(list);setFollowing((f.data||[]).map(x=>x.following_id));
   setFollowersCount(ownF.count||0);setFollowingCount((f.data||[]).length);
-  setOwnPosts((ownP.data||[]) as MemberPost[]);
+  const ownList=(ownP.data||[]) as MemberPost[];
+  setOwnPosts(ownList);
+  const ownMedia=await Promise.all(ownList.filter(p=>p.media_path).map(async p=>{const {data}=await supabase!.storage.from("kouma-posts").createSignedUrl(p.media_path!,3600);return [p.id,data?.signedUrl||""] as const;}));
+  setOwnMediaUrls(Object.fromEntries(ownMedia));
   const urls=await Promise.all(list.filter(x=>x.avatar_path).map(async x=>{
    const {data}=await supabase!.storage.from("kouma-avatars").createSignedUrl(x.avatar_path!,3600);
    return [x.id,data?.signedUrl||""] as const;
@@ -65,9 +70,12 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
    supabase.from("member_follows").select("follower_id",{count:"exact",head:true}).eq("following_id",member.id),
    supabase.from("member_follows").select("following_id",{count:"exact",head:true}).eq("follower_id",member.id),
    supabase.from("member_follows").select("following_id").eq("follower_id",userId).eq("following_id",member.id).maybeSingle(),
-   supabase.from("community_posts").select("id,body,media_type,created_at").eq("author_id",member.id).eq("status","published").order("created_at",{ascending:false}).limit(20)
+   supabase.from("community_posts").select("id,body,media_type,media_path,created_at").eq("author_id",member.id).eq("status","published").order("created_at",{ascending:false}).limit(20)
   ]);
-  setSelectedFollowers(f1.count||0);setSelectedFollowing(f2.count||0);setSelectedFollowed(Boolean(rel.data));setSelectedPosts((p.data||[]) as MemberPost[]);
+  const posts=(p.data||[]) as MemberPost[];
+  const media=await Promise.all(posts.filter(x=>x.media_path).map(async x=>{const {data}=await supabase!.storage.from("kouma-posts").createSignedUrl(x.media_path!,3600);return [x.id,data?.signedUrl||""] as const;}));
+  setSelectedMediaUrls(Object.fromEntries(media));
+  setSelectedFollowers(f1.count||0);setSelectedFollowing(f2.count||0);setSelectedFollowed(Boolean(rel.data));setSelectedPosts(posts);
   setBusy(false);
  }
 
@@ -98,7 +106,7 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
    <span><strong>{followingCount}</strong> <small style={muted}>abonnements</small></span>
   </div>
   <h3 style={{fontSize:16,margin:"16px 0 9px",color:"#172033"}}>Mes dernières publications</h3>
-  {ownPosts.length?ownPosts.slice(0,4).map(p=><article key={p.id} style={{padding:"9px 0",borderBottom:"1px solid #edf1f5"}}><p style={{margin:"0 0 5px",fontSize:14,whiteSpace:"pre-wrap"}}>{p.body||"Publication avec média"}</p><small style={muted}>{new Date(p.created_at).toLocaleString("fr-FR")}</small></article>):<p style={muted}>Vos publications apparaîtront ici.</p>}
+  {ownPosts.length?ownPosts.slice(0,4).map(p=><article key={p.id} style={{padding:"9px 0",borderBottom:"1px solid #edf1f5"}}><p style={{margin:"0 0 5px",fontSize:14,whiteSpace:"pre-wrap"}}>{p.body}</p>{ownMediaUrls[p.id]&&<>{p.media_type==="video"?<video src={ownMediaUrls[p.id]} controls playsInline style={{width:"100%",maxHeight:260,borderRadius:10,background:"#111"}}/>:<img src={ownMediaUrls[p.id]} alt="Média de la publication" loading="lazy" style={{width:"100%",maxHeight:260,objectFit:"contain",borderRadius:10,background:"#f1f5f9"}}/>}</>}<small style={muted}>{new Date(p.created_at).toLocaleString("fr-FR")}</small></article>):<p style={muted}>Vos publications apparaîtront ici.</p>}
   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginTop:18}}>
    <div><h3 style={{fontSize:17,margin:0,color:"#172033"}}><Users size={17} style={{verticalAlign:"-3px"}}/> Découvrir les membres</h3><p style={{...muted,margin:"4px 0 0"}}>Consultez les profils publics et abonnez-vous aux membres.</p></div>
    <label style={{display:"flex",alignItems:"center",gap:7,border:"1px solid #dbe3ed",borderRadius:9,padding:"8px 10px",minWidth:180}}><Search size={16}/><input aria-label="Rechercher un membre" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nom ou identifiant…" style={{border:0,outline:0,width:"100%",minWidth:0}}/></label>
@@ -124,7 +132,7 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
     <div style={{display:"flex",gap:18,flexWrap:"wrap",padding:"10px 0",borderTop:"1px solid #edf1f5"}}><span><strong>{selectedPosts.length}</strong> publications récentes</span><span><strong>{selectedFollowers}</strong> abonnés</span><span><strong>{selectedFollowing}</strong> abonnements</span></div>
     <button type="button" style={button} disabled={busy} onClick={()=>void toggleFollow(selected)}>{selectedFollowed?"Ne plus suivre":"Suivre ce membre"}</button>
     <h3 style={{fontSize:16,marginBottom:8}}>Publications</h3>
-    {selectedPosts.length?selectedPosts.map(p=><article key={p.id} style={{padding:"10px 0",borderTop:"1px solid #edf1f5"}}><p style={{whiteSpace:"pre-wrap",margin:"0 0 5px"}}>{p.body||"Publication avec média"}</p><small style={muted}>{new Date(p.created_at).toLocaleString("fr-FR")}</small></article>):<p style={muted}>Aucune publication publique pour le moment.</p>}
+    {selectedPosts.length?selectedPosts.map(p=><article key={p.id} style={{padding:"10px 0",borderTop:"1px solid #edf1f5"}}><p style={{whiteSpace:"pre-wrap",margin:"0 0 5px"}}>{p.body}</p>{selectedMediaUrls[p.id]&&<>{p.media_type==="video"?<video src={selectedMediaUrls[p.id]} controls playsInline style={{width:"100%",maxHeight:280,borderRadius:10,background:"#111"}}/>:<img src={selectedMediaUrls[p.id]} alt="Média de la publication" loading="lazy" style={{width:"100%",maxHeight:280,objectFit:"contain",borderRadius:10,background:"#f1f5f9"}}/>}</>}<small style={muted}>{new Date(p.created_at).toLocaleString("fr-FR")}</small></article>):<p style={muted}>Aucune publication publique pour le moment.</p>}
    </section>
   </div>}
  </section>;
