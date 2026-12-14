@@ -450,11 +450,12 @@ export default function App() {
               <KnowledgeHub userId={session.user.id} />
               <TrustSafetyHub userId={session.user.id} isTrustStaff={isTrustStaff} />
               <div id="services"><ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></div>
-              <div id="marche-quartier"><NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></div>
+              
               <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
               <div id="mobilite"><CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></div>
             </aside>
           </div>
+          <section className="home-market-section" aria-label="Marché de quartier"><NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></section>
           <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les fonctions en développement sont signalées clairement.</p></div><span className="section-count">14 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article id={module.name === "Messages" ? "messages" : undefined} className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
