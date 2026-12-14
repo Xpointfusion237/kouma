@@ -23,22 +23,7 @@ import TrendingNow from "./components/TrendingNow";
 import CommunityComposer from "./components/CommunityComposer";
 import MemberDirectory from "./components/MemberDirectory";
 
-const modules = [
-  { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
-  { name: "Centre de notifications", description: "Alertes personnelles, suivi en direct et préférences de réception", icon: Bell, status: "Disponible" },
-  { name: "Mesh communautaire", description: "Relais de proximité et synchronisation hors connexion", icon: Radio, status: "Développement natif requis" },
-  { name: "Services de proximité", description: "Trouver un professionnel ou proposer son savoir-faire", icon: Wrench, status: "Version initiale disponible" },
-  { name: "Entraide", description: "Demandes et propositions d'aide non monétaire", icon: HandHeart, status: "Version initiale disponible" },
-  { name: "Alertes communautaires", description: "Signaler un danger, un accident ou une route bloquée", icon: Bell, status: "Version initiale disponible" },
-  { name: "Mobilité", description: "Partager l'état des routes et les disponibilités de transport", icon: Compass, status: "Version initiale disponible" },
-  { name: "Marché de quartier", description: "Commerces, produits et prix locaux", icon: ShoppingBag, status: "Version initiale disponible" },
-  { name: "Opportunités", description: "Emplois, stages, formations et missions", icon: BriefcaseBusiness, status: "Version initiale disponible" },
-  { name: "Savoirs pratiques", description: "Guides, tutoriels et réponses utiles", icon: BookOpen, status: "Version initiale disponible" },
-  { name: "Communauté", description: "Un espace local pour les habitants et initiatives", icon: Users, status: "Version initiale disponible" },
-  { name: "Annonces & événements", description: "Publier des informations locales et organiser des rencontres", icon: CalendarDays, status: "Version initiale disponible" },
-  { name: "Confiance & sécurité", description: "Signalements privés et suivi de modération", icon: ShieldCheck, status: "Version initiale disponible" },
-  { name: "Autour de vous", description: "Découvrir les ressources proches sur une carte", icon: MapPin, status: "Version initiale disponible" }
-];
+
 
 type AuthMode = "login" | "signup" | "reset";
 
