@@ -502,3 +502,40 @@ a { color: inherit; text-decoration: none; }
   .topbar-icon { width:34px; height:34px; }
   .topbar-avatar { width:35px; height:35px; }
 }
+
+/* Tendances du moment : cartes éditoriales en défilement continu */
+.trending-section {
+  margin:16px 0 18px; padding:16px;
+  border:1px solid #e2e9f2; border-radius:13px;
+  background:#fff; box-shadow:0 3px 12px rgba(17,45,79,.045);
+  overflow:hidden;
+}
+.trending-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.trending-title { display:flex; align-items:center; gap:10px; }
+.trending-flame { width:34px; height:34px; display:grid; place-items:center; border-radius:10px; color:#0861dc; background:#eaf2ff; }
+.trending-eyebrow { display:block; margin-bottom:2px; color:#718096; font-size:8px; font-weight:800; letter-spacing:.11em; }
+.trending-title h2 { margin:0; color:#172033; font:800 17px Manrope,sans-serif; }
+.trending-update { color:#758196; font-size:9px; }
+.trending-categories { display:flex; flex-wrap:wrap; gap:7px; margin:13px 0 12px; }
+.trending-category { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:1px solid #dce4ef; border-radius:20px; color:#344054; background:#fff; font-size:10px; font-weight:700; cursor:pointer; }
+.trending-category.active { border-color:#0861dc; color:#fff; background:#0861dc; }
+.trending-viewport { overflow:hidden; width:100%; }
+.trending-track { display:flex; width:max-content; gap:11px; animation:kouma-trends-scroll 34s linear infinite; }
+.trending-viewport:hover .trending-track,.trending-viewport:focus-within .trending-track { animation-play-state:paused; }
+.trending-card { flex:0 0 230px; min-height:145px; padding:12px; border:1px solid #e5eaf1; border-radius:11px; background:linear-gradient(145deg,#fff,#f7faff); }
+.trending-card-top { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.trending-card-icon { width:35px; height:35px; display:grid; place-items:center; border-radius:9px; color:#1a4d8f; background:#eaf1f9; }
+.trending-signal { color:#a45a00; font-size:8px; font-weight:800; text-align:right; }
+.trending-card h3 { margin:10px 0 5px; color:#172033; font:800 12px Manrope,sans-serif; }
+.trending-card p { min-height:39px; margin:0; color:#637083; font-size:9px; line-height:1.45; }
+.trending-card a { display:flex; align-items:center; gap:5px; margin-top:8px; color:#1a4d8f; font-size:9px; font-weight:800; text-decoration:none; }
+.trending-card a:hover { text-decoration:underline; }
+.trending-disclaimer { margin:10px 0 0; color:#8993a2; font-size:8px; }
+@keyframes kouma-trends-scroll { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .trending-track { animation:none; } }
+@media (max-width:720px) {
+  .trending-section { margin:12px 0; padding:12px; }
+  .trending-heading { align-items:flex-start; flex-direction:column; gap:5px; }
+  .trending-title h2 { font-size:16px; }
+  .trending-card { flex-basis:215px; }
+}
