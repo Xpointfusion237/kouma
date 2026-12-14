@@ -63,6 +63,17 @@ export default function AroundYou({ neighborhoodId }: Props) {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
+    if (!supabase) return;
+    const channel = supabase.channel("around-you-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_shops" }, () => { void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "service_providers" }, () => { void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_alerts" }, () => { void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "mobility_reports" }, () => { void load(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [load]);
+
+  useEffect(() => {
     const unsubscribePeer = onNativeMeshPeer(peer => {
       setMeshPeers(current => {
         const existing = current.filter(item => item.nonce !== peer.nonce);
