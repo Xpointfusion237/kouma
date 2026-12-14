@@ -21,6 +21,7 @@ import TrustSafetyHub from "./components/TrustSafetyHub";
 import NotificationsHub from "./components/NotificationsHub";
 import TrendingNow from "./components/TrendingNow";
 import CommunityComposer from "./components/CommunityComposer";
+import MemberDirectory from "./components/MemberDirectory";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
@@ -451,7 +452,7 @@ export default function App() {
               <CommunityComposer userId={session.user.id} isModerator={isTrustStaff} profile={profile} avatarUrl={profileAvatarUrl} neighborhoodId={profile.neighborhood_id || null} />
               <div className="home-section-title"><div><span className="eyebrow">VIE LOCALE</span><h2>Votre communauté à Bouaké</h2></div></div>
               <div id="annonces-evenements"><CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} /></div>
-              <section id="profil" className="profile-summary"><div className="profile-summary-avatar"><UserRound size={22} /></div><div><strong>{profile.display_name || "Mon profil KOUMA"}</strong><small>@{profile.username || "membre"}</small></div><a href="#profil">Profil membre</a></section>
+              <MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} />
             </section>
             <aside className="home-context-column" aria-label="Carte et services communautaires">
               <AroundYou neighborhoodId={profile.neighborhood_id || null} />
