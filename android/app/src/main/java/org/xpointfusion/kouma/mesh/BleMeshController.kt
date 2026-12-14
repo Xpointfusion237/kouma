@@ -91,7 +91,7 @@ class BleMeshController(
         val active = BleMeshDiscovery(activity, instance)
         if (active.start()) {
             discovery = active
-            respond(reply, requestId, true, JSONObject().put("state", "starting"))
+            respond(reply, requestId, true, JSONObject().put("state", "running"))
         } else {
             discovery = null
             respond(reply, requestId, false, error = "Impossible de démarrer la découverte Bluetooth.")
