@@ -100,19 +100,29 @@ export default function AroundYou({ neighborhoodId }: Props) {
   useEffect(() => {
     const client = supabase;
     if (!client) return;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void load(); }, 350);
+    };
     const channel = client.channel("around-you-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "market_shops" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "market_products" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "service_providers" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "community_alerts" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "mobility_reports" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "solidarity_posts" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "opportunities" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "community_announcements" }, () => { void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "community_events" }, () => { void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_shops" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_products" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "service_providers" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_alerts" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "mobility_reports" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "solidarity_posts" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "opportunities" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "opportunity_categories" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "neighborhoods" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_announcements" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_events" }, scheduleRefresh)
       .subscribe();
-    return () => { void client.removeChannel(channel); };
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void client.removeChannel(channel);
+    };
   }, [load]);
 
   useEffect(() => {
