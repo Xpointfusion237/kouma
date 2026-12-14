@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, Cpu, Shirt, CarFront, Flame, ExternalLink } from "lucide-react";
+import { Cpu, Shirt, CarFront, Flame, ExternalLink } from "lucide-react";
 
 type TrendCategory = "Technologie" | "Mode" | "Automobile";
 type Trend = {
