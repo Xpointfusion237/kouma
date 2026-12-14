@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, Video, MapPin, Send, X, UserRound, LoaderCircle, RefreshCw, Heart, MessageCircle } from "lucide-react";
+import { ImagePlus, Video, MapPin, Send, X, UserRound, LoaderCircle, RefreshCw, Heart, MessageCircle, Flag, Trash2, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Profile = { display_name?: string | null; username?: string | null; avatar_path?: string | null };
@@ -10,14 +10,14 @@ type FeedPost = {
 };
 type FeedComment = { id: string; post_id: string; author_id: string; body: string; created_at: string; author_name?: string };
 type FeedReaction = { post_id: string; user_id: string; reaction: string };
-type Props = { userId: string; profile: Profile | null; avatarUrl: string | null; neighborhoodId: string | null };
+type Props = { userId: string; isModerator: boolean; profile: Profile | null; avatarUrl: string | null; neighborhoodId: string | null };
 
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 16 };
 const primary: React.CSSProperties = { border: 0, borderRadius: 9, padding: "10px 16px", background: "#1a4d8f", color: "#fff", fontWeight: 700, cursor: "pointer" };
 const secondary: React.CSSProperties = { border: "1px solid #dbe3ed", borderRadius: 9, padding: "9px 12px", background: "#fff", color: "#1a4d8f", fontWeight: 650, cursor: "pointer" };
 const muted: React.CSSProperties = { color: "#64748b", fontSize: 13 };
 
-export default function CommunityComposer({ userId, profile, avatarUrl, neighborhoodId }: Props) {
+export default function CommunityComposer({ userId, isModerator, profile, avatarUrl, neighborhoodId }: Props) {
   const [body, setBody] = useState("");
   const [visibility, setVisibility] = useState<"city" | "neighborhood">("city");
   const [file, setFile] = useState<File | null>(null);
@@ -29,6 +29,10 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
   const [reactions, setReactions] = useState<FeedReaction[]>([]);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentBusy, setCommentBusy] = useState<string | null>(null);
+  const [reportingPost, setReportingPost] = useState<string | null>(null);
+  const [reportReasons, setReportReasons] = useState<Record<string,string>>({});
+  const [reportDetails, setReportDetails] = useState<Record<string,string>>({});
+  const [reportBusy, setReportBusy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -128,6 +132,32 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
     await load();
   }
 
+  async function reportPost(postId: string) {
+    if (!supabase || reportBusy) return;
+    setReportBusy(postId); setError("");
+    const { error: reportError } = await supabase.from("community_post_reports").insert({
+      post_id: postId, reporter_id: userId, reason: reportReasons[postId] || "other",
+      details: (reportDetails[postId] || "").trim()
+    });
+    if (reportError) setError(reportError.code === "23505" ? "Vous avez déjà signalé cette publication." : "Signalement non envoyé. Réessayez.");
+    else { setNotice("Signalement transmis à l'équipe de modération."); setReportingPost(null); }
+    setReportBusy(null);
+  }
+
+  async function removePost(postId: string) {
+    if (!supabase || busy) return;
+    if (!window.confirm("Supprimer cette publication ? Cette action est définitive.")) return;
+    setBusy(true);
+    const post = posts.find(p => p.id === postId);
+    const { error: removeError } = await supabase.from("community_posts").update({ status: "removed" }).eq("id", postId);
+    if (removeError) setError("Suppression refusée.");
+    else {
+      if (post?.media_path) await supabase.storage.from("kouma-posts").remove([post.media_path]);
+      setNotice("Publication retirée du fil."); await load();
+    }
+    setBusy(false);
+  }
+
   async function publish() {
     if (!supabase || busy) return;
     const text = body.trim();
@@ -216,6 +246,20 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
         {mediaUrls[post.id] && (post.media_type === "video"
           ? <video src={mediaUrls[post.id]} controls playsInline preload="metadata" style={{ display: "block", width: "100%", maxHeight: 460, objectFit: "contain", borderRadius: 10, background: "#0f172a" }} />
           : <img src={mediaUrls[post.id]} alt="Photo publiée dans la communauté" loading="lazy" style={{ display: "block", width: "100%", maxHeight: 460, objectFit: "contain", borderRadius: 10, background: "#f1f5f9" }} />)}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          {post.author_id === userId && <button type="button" style={{ ...secondary, color: "#b91c1c" }} disabled={busy} onClick={() => void removePost(post.id)}><Trash2 size={15}/> Supprimer</button>}
+          {isModerator && <button type="button" style={{ ...secondary, color: "#b91c1c" }} disabled={busy} onClick={() => void removePost(post.id)}><ShieldCheck size={15}/> Modérer : retirer</button>}
+          {post.author_id !== userId && <button type="button" style={secondary} onClick={() => setReportingPost(reportingPost === post.id ? null : post.id)}><Flag size={15}/> Signaler</button>}
+        </div>
+        {reportingPost === post.id && <div style={{ display: "grid", gap: 8, marginTop: 9, padding: 10, background: "#f8fafc", borderRadius: 10 }}>
+          <label style={muted}>Motif du signalement
+            <select value={reportReasons[post.id] || "other"} onChange={e => setReportReasons(v => ({...v,[post.id]:e.target.value}))} style={{ display:"block",width:"100%",marginTop:5,padding:9,border:"1px solid #cbd5e1",borderRadius:8 }}>
+              <option value="spam">Spam ou publicité abusive</option><option value="harassment">Harcèlement ou intimidation</option><option value="violence">Violence ou menace</option><option value="false_information">Fausse information</option><option value="inappropriate">Contenu inapproprié</option><option value="other">Autre motif</option>
+            </select>
+          </label>
+          <textarea value={reportDetails[post.id] || ""} onChange={e => setReportDetails(v => ({...v,[post.id]:e.target.value.slice(0,1000)}))} placeholder="Précisions facultatives (1 000 caractères maximum)" rows={2} style={{ width:"100%",boxSizing:"border-box",padding:9,border:"1px solid #cbd5e1",borderRadius:8,font:"inherit" }}/>
+          <button type="button" style={primary} disabled={reportBusy===post.id} onClick={() => void reportPost(post.id)}>{reportBusy===post.id?"Envoi…":"Envoyer le signalement"}</button>
+        </div>}
         <div style={{ display: "flex", gap: 12, borderTop: "1px solid #e8edf3", marginTop: 13, paddingTop: 11 }}>
           <button type="button" onClick={() => void toggleLike(post.id)} style={{ ...secondary, color: reactions.some(r => r.post_id === post.id && r.user_id === userId) ? "#d13b52" : "#1a4d8f" }}>
             <Heart size={16} fill={reactions.some(r => r.post_id === post.id && r.user_id === userId) ? "currentColor" : "none"} /> J'aime · {reactions.filter(r => r.post_id === post.id).length}
