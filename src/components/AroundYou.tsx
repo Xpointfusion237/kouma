@@ -115,9 +115,12 @@ export default function AroundYou({ neighborhoodId }: Props) {
     && (place.latitude as number) >= center.lat - delta && (place.latitude as number) <= center.lat + delta
     && (place.longitude as number) >= center.lon - delta && (place.longitude as number) <= center.lon + delta);
   const selectedPlace = visible.find(place => place.id === selectedPlaceId) || null;
+  const mercatorY = (latitude: number) => Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360));
+  const north = center.lat + delta;
+  const south = center.lat - delta;
   const markerPosition = (place: Place) => ({
     left: `${(((place.longitude as number) - (center.lon - delta)) / (2 * delta)) * 100}%`,
-    top: `${(((center.lat + delta) - (place.latitude as number)) / (2 * delta)) * 100}%`
+    top: `${((mercatorY(north) - mercatorY(place.latitude as number)) / (mercatorY(north) - mercatorY(south))) * 100}%`
   });
   const routeLink = (place: Place) => gps && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
     ? `https://www.openstreetmap.org/directions?engine=${routeMode === "car" ? "fossgis_osrm_car" : routeMode === "bike" ? "fossgis_osrm_bike" : "fossgis_osrm_foot"}&route=${encodeURIComponent(`${gps.lat},${gps.lon};${place.latitude},${place.longitude}`)}`
