@@ -3,6 +3,7 @@ package org.xpointfusion.kouma.mesh
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
@@ -51,6 +52,9 @@ class BleMeshDiscovery(
     private var scanning = false
     // Avoid emitting the same nearby device on every BLE advertisement packet.
     private val lastPeerSeenAt = mutableMapOf<String, Long>()
+    // Garde la référence Android éphémère pour une future connexion GATT.
+    // L'adresse matérielle ne quitte jamais cette classe ni le pont JavaScript.
+    private val discoveredDevices = mutableMapOf<String, SeenDevice>()
 
     private val sessionNonce = ByteArray(NONCE_LENGTH).also(SecureRandom()::nextBytes)
 
@@ -76,6 +80,7 @@ class BleMeshDiscovery(
             if (nonce.contentEquals(sessionNonce)) return
             val key = nonce.joinToString("") { "%02x".format(it) }
             val now = android.os.SystemClock.elapsedRealtime()
+            discoveredDevices[key] = SeenDevice(result.device, now)
             val previous = lastPeerSeenAt[key]
             if (previous != null && now - previous < PEER_EVENT_INTERVAL_MS) return
             lastPeerSeenAt[key] = now
@@ -160,11 +165,26 @@ class BleMeshDiscovery(
         scanning = false
         advertising = false
         lastPeerSeenAt.clear()
+        discoveredDevices.clear()
         scanner = null
         advertiser = null
     }
 
     fun isRunning(): Boolean = scanning || advertising
+
+    /** Résout un pair détecté récemment pour l'usage natif GATT uniquement. */
+    @SuppressLint("MissingPermission")
+    internal fun resolvePeer(sessionNonce: ByteArray): BluetoothDevice? {
+        if (!hasRequiredPermissions() || sessionNonce.size != NONCE_LENGTH) return null
+        val key = sessionNonce.joinToString("") { "%02x".format(it) }
+        val seen = discoveredDevices[key] ?: return null
+        val age = android.os.SystemClock.elapsedRealtime() - seen.lastSeenAt
+        if (age < 0 || age > PEER_DEVICE_TTL_MS) {
+            discoveredDevices.remove(key)
+            return null
+        }
+        return seen.device
+    }
 
     private fun hasRequiredPermissions(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
@@ -179,11 +199,17 @@ class BleMeshDiscovery(
             PackageManager.PERMISSION_GRANTED
     }
 
+    private data class SeenDevice(
+        val device: BluetoothDevice,
+        val lastSeenAt: Long
+    )
+
     companion object {
         private const val PROTOCOL_VERSION: Byte = 1
         private const val NONCE_LENGTH = 8
         private const val PAYLOAD_LENGTH = 1 + NONCE_LENGTH
         private const val PEER_EVENT_INTERVAL_MS = 10_000L
+        private const val PEER_DEVICE_TTL_MS = 60_000L
         private val SERVICE_UUID: UUID =
             UUID.fromString("8b8f7a20-6f4d-4d8f-9b3a-4b4f554d4101")
         private val SERVICE_PARCEL_UUID = ParcelUuid(SERVICE_UUID)
