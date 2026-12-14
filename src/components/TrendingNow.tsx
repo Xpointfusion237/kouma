@@ -41,7 +41,7 @@ export default function TrendingNow() {
           <span className="trending-flame"><Flame size={19} /></span>
           <div><span className="trending-eyebrow">DÉCOUVERTES ET ACTUALITÉS</span><h2>Tendances du moment</h2></div>
         </div>
-        <span className="trending-update">Repères du marché ivoirien · Déc. 2026</span>
+        <span className="trending-update">Sources consultées · 14 déc. 2026</span>
       </div>
       <label className="trending-category-select">
         <span>Explorer une catégorie</span>
@@ -52,16 +52,16 @@ export default function TrendingNow() {
       <div className="trending-viewport">
         <div className="trending-track" key={category}>
           {[...visible, ...visible].map((item, index) => (
-            <article className="trending-card" key={item.title + index}>
+            <article className="trending-card" key={item.title + index} aria-hidden={index >= visible.length}>
               <div className="trending-card-top"><span className="trending-card-icon"><Icon size={23} /></span><span className="trending-signal">{item.signal}</span></div>
               <h3>{item.title}</h3>
               <p>{item.detail}</p>
-              <a href={item.href} target="_blank" rel="noreferrer">{item.source}<ExternalLink size={13} /></a>
+              <a href={item.href} target="_blank" rel="noreferrer" tabIndex={index >= visible.length ? -1 : 0}>{item.source}<ExternalLink size={13} /></a>
             </article>
           ))}
         </div>
       </div>
-      <p className="trending-disclaimer">Sélection éditoriale issue de sources publiques. Ce ne sont pas des statistiques de ventes KOUMA ni des annonces de vendeurs locaux.</p>
+      <p className="trending-disclaimer">Sélection éditoriale issue de sources publiques. Les périodes de référence varient selon les sources ; consultez chaque source pour sa date exacte. Ce ne sont pas des statistiques de ventes KOUMA ni des annonces de vendeurs locaux.</p>
     </section>
   );
 }
