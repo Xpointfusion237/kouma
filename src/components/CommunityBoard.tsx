@@ -75,7 +75,7 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator }: 
    : Boolean(x.ends_at&&new Date(x.ends_at).getTime()>now);
   return (x.status==="published"&&visible&&active)||x.author_id===userId||(isModerator&&x.status==="pending");
  });
- return <section id="annonces-evenements" style={{...box,margin:"18px 0",padding:18}}>
+ return <section style={{...box,margin:"18px 0",padding:18}}>
   <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"center"}}>
    <div><small style={{color:"#d97706",fontWeight:800,letterSpacing:1}}>VIE COMMUNAUTAIRE</small><h2 style={{margin:"5px 0",color:"#172033"}}>Annonces & événements</h2><p style={{...muted,margin:0}}>Informations locales, rencontres et activités de Bouaké.</p></div>
    <button style={btn} onClick={()=>setForm(v=>!v)}><Send size={15}/> {form?"Fermer":"Proposer"}</button>
