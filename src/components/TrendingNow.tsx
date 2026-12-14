@@ -43,12 +43,12 @@ export default function TrendingNow() {
         </div>
         <span className="trending-update">Repères du marché ivoirien · Déc. 2026</span>
       </div>
-      <div className="trending-categories" role="group" aria-label="Catégories de tendances">
-        {categories.map(item => {
-          const CategoryIcon = item.icon;
-          return <button key={item.name} type="button" className={category === item.name ? "trending-category active" : "trending-category"} aria-pressed={category === item.name} onClick={() => setCategory(item.name)}><CategoryIcon size={14} />{item.name}</button>;
-        })}
-      </div>
+      <label className="trending-category-select">
+        <span>Explorer une catégorie</span>
+        <select value={category} onChange={event => setCategory(event.target.value as TrendCategory)} aria-label="Choisir une catégorie de tendances">
+          {categories.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
+        </select>
+      </label>
       <div className="trending-viewport">
         <div className="trending-track" key={category}>
           {[...visible, ...visible].map((item, index) => (
