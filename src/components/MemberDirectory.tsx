@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Search, Users, UserPlus, UserCheck, MapPin, FileText, LoaderCircle, UserRound } from "lucide-react";
+import { Search, Users, UserPlus, UserCheck, MapPin, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Member = { id:string; username:string|null; display_name:string; bio:string; city:string; avatar_path:string|null; is_verified:boolean; };
