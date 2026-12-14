@@ -81,6 +81,9 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
       .on("postgres_changes", { event: "*", schema: "public", table: "market_products" }, () => {
         void loadData();
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_inquiries" }, () => {
+        void loadData();
+      })
       .subscribe();
 
     return () => {
@@ -89,6 +92,7 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
   }, [loadData, userId]);
 
   const ownShops = useMemo(() => shops.filter(shop => shop.owner_id === userId), [shops, userId]);
+  const inquiryForProduct = (productId: string) => inquiries.find(inquiry => inquiry.product_id === productId && inquiry.buyer_id === userId) || null;
   const verifiedShops = useMemo(() => shops.filter(shop => shop.verification_status === "verified" && shop.shop_status === "active"), [shops]);
   const categoryName = (id: string | null) => categories.find(c => c.id === id)?.name || "Autres produits";
   const shopNameFor = (id: string) => shops.find(s => s.id === id)?.name || "Commerce";
@@ -165,12 +169,20 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
 
   async function sendInquiry(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (!supabase || !contactProduct || saving) return;
+    if (inquiryForProduct(contactProduct.id)) {
+      setError("Vous avez déjà envoyé une demande pour ce produit. Le vendeur dispose de votre message.");
+      setContactProduct(null);
+      return;
+    }
     setSaving(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("market_inquiries").insert({
       product_id: contactProduct.id, buyer_id: userId, message: contactMessage.trim()
     });
-    if (insertError) setError("Votre message n'a pas pu être envoyé. Vérifiez que le produit est toujours disponible.");
-    else { setNotice("Votre demande d'information a été transmise au vendeur."); setContactProduct(null); setContactMessage(""); await loadData(); }
+    if (insertError) {
+      setError(insertError.code === "23505"
+        ? "Vous avez déjà envoyé une demande pour ce produit."
+        : "Votre message n'a pas pu être envoyé. Vérifiez que le produit est toujours disponible.");
+    } else { setNotice("Votre demande d'information a été transmise au vendeur."); setContactProduct(null); setContactMessage(""); await loadData(); }
     setSaving(false);
   }
 
@@ -273,7 +285,9 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
               <h3 style={{ margin: "8px 0 4px", fontSize: 14, color: "#172033" }}>{p.name}</h3><p style={{ ...muted, margin: "0 0 6px" }}>{shopNameFor(p.shop_id)}</p><p style={{ fontSize: 12, lineHeight: 1.5, color: "#4d596b", minHeight: 36 }}>{p.description || "Description non renseignée."}</p>
               <strong style={{ display: "block", fontSize: 17, color: "#1a4d8f" }}>{p.price_xof.toLocaleString("fr-FR")} FCFA</strong>
               <small style={{ display: "block", marginTop: 5, color: "#687386" }}>{p.condition === "new" ? "Neuf" : p.condition === "used" ? "Occasion" : "Reconditionné"} · {p.stock_status === "out_of_stock" ? "Rupture" : p.stock_status === "limited" ? "Stock limité" : p.stock_status === "on_order" ? "Sur commande" : "Disponible"}</small>
-              {isPublic && shop?.owner_id !== userId && <button type="button" onClick={() => { setContactProduct(p); setContactMessage(""); }} style={{ ...primary, width: "100%", marginTop: 12 }}><Send size={14} /> Contacter le vendeur</button>}
+              {isPublic && shop?.owner_id !== userId && (inquiryForProduct(p.id)
+                ? <p role="status" style={{ ...muted, margin: "12px 0 0", color: "#17633c", fontWeight: 700 }}>Demande déjà envoyée · {inquiryForProduct(p.id)?.status === "new" ? "En attente du vendeur" : inquiryForProduct(p.id)?.status}</p>
+                : <button type="button" onClick={() => { setContactProduct(p); setContactMessage(""); }} style={{ ...primary, width: "100%", marginTop: 12 }}><Send size={14} /> Contacter le vendeur</button>) }
             </article>; })}
           </div>}
       </section>
