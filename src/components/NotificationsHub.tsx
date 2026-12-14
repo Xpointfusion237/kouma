@@ -62,6 +62,22 @@ export default function NotificationsHub({ userId }: { userId: string }) {
     } else {
       setItems((data || []) as NotificationRow[]);
     }
+    const { data: preferenceData, error: preferenceError } = await supabase
+      .from("notification_preferences")
+      .select("in_app_enabled,category_settings,muted_until")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (preferenceError) {
+      setError("Vos préférences de notification n'ont pas pu être chargées.");
+    } else if (preferenceData) {
+      setPreferences({
+        in_app_enabled: preferenceData.in_app_enabled,
+        category_settings: (preferenceData.category_settings || {}) as Record<string, boolean>,
+        muted_until: preferenceData.muted_until
+      });
+    } else {
+      setPreferences({ in_app_enabled: true, category_settings: {}, muted_until: null });
+    }
     setLoading(false);
   }, [userId]);
 
