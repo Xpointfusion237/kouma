@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 
 type NotificationRow = {
   id: string;
+  recipient_id: string;
   category: string;
   event_type: string;
   title: string;
