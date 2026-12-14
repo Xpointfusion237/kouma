@@ -68,6 +68,7 @@ export default function App() {
   const [profileError, setProfileError] = useState("");
   const [canManageNeighborhoods, setCanManageNeighborhoods] = useState(false);
   const [isTrustStaff, setIsTrustStaff] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setShowIntro(false), 1800);
@@ -157,6 +158,36 @@ export default function App() {
         setIsTrustStaff(!roleError && (data || []).length > 0);
       });
     return () => { active = false; };
+  }, [session?.user?.id]);
+
+  // Compteur du badge de notifications, synchronisé avec les événements en direct.
+  useEffect(() => {
+    const client = supabase;
+    const userId = session?.user?.id;
+    if (!client || !userId) {
+      setUnreadNotifications(0);
+      return;
+    }
+    let active = true;
+    const refreshCount = async () => {
+      const { count, error: countError } = await client
+        .from("notifications")
+        .select("id", { count: "exact", head: true })
+        .eq("recipient_id", userId)
+        .is("read_at", null);
+      if (active && !countError) setUnreadNotifications(count || 0);
+    };
+    void refreshCount();
+    const channel = client
+      .channel(`notification-count:${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` }, () => {
+        void refreshCount();
+      })
+      .subscribe();
+    return () => {
+      active = false;
+      void client.removeChannel(channel);
+    };
   }, [session?.user?.id]);
 
   async function handleProfileSave(event: FormEvent<HTMLFormElement>) {
@@ -408,7 +439,7 @@ export default function App() {
           <Search size={18} className="topbar-search-submit" />
         </div>
         <div className="topbar-actions">
-          <a className="topbar-icon" href="#notifications" aria-label="Notifications" title="Notifications"><Bell size={19} /></a>
+          <a className="topbar-icon" href="#notifications" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} non lues` : "Notifications"} title="Notifications" style={{ position: "relative" }}><Bell size={19} />{unreadNotifications > 0 && <span aria-hidden="true" style={{ position: "absolute", top: -5, right: -6, minWidth: 17, height: 17, padding: "0 4px", borderRadius: 99, background: "#FF8C00", color: "#fff", fontSize: 10, fontWeight: 800, lineHeight: "17px", textAlign: "center", border: "2px solid #fff" }}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</a>
           <a className="topbar-icon" href="#messages" aria-label="Messages" title="Messages"><MessageCircle size={19} /></a>
           <a className="topbar-avatar" href="#profil" aria-label="Mon profil" title="Mon profil">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="" /> : <UserRound size={20} />}</a>
           <span className="account-email">{session.user.email || session.user.phone || "Compte KOUMA"}</span>
