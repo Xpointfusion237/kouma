@@ -87,7 +87,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     setMediaUrls(Object.fromEntries(mediaEntries));
     setAvatarUrls(Object.fromEntries(avatarEntries));
     setLoading(false);
-  }, []);
+  }, [isModerator]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
