@@ -569,7 +569,7 @@ export default function App() {
                 <MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} />
               </section>
               <aside className="home-context-column" aria-label="À découvrir">
-                <AroundYou neighborhoodId={profile.neighborhood_id || null} />
+                <AroundYou neighborhoodId={profile.neighborhood_id || null} compact />
                 <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
               </aside>
             </div>
