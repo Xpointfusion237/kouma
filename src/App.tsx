@@ -104,7 +104,7 @@ export default function App() {
       .select("id, username, display_name, bio, avatar_path, city, neighborhood_id")
       .eq("id", session.user.id)
       .maybeSingle()
-      .then(({ data, error: profileLoadError }) => {
+      .then(async ({ data, error: profileLoadError }) => {
         if (!active) return;
         if (profileLoadError) {
           setProfileError("Impossible de charger votre profil. Actualisez la page pour réessayer.");
