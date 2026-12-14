@@ -57,6 +57,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [profile, setProfile] = useState<any>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState<string | null>(null);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileName, setProfileName] = useState("");
   const [profileUsername, setProfileUsername] = useState("");
@@ -100,7 +101,7 @@ export default function App() {
     let active = true;
     setProfileLoading(true);
     supabase.from("profiles")
-      .select("id, username, display_name, bio, city, neighborhood_id")
+      .select("id, username, display_name, bio, avatar_path, city, neighborhood_id")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(({ data, error: profileLoadError }) => {
@@ -109,6 +110,11 @@ export default function App() {
           setProfileError("Impossible de charger votre profil. Actualisez la page pour réessayer.");
         } else {
           setProfile(data);
+          setProfileAvatarUrl(null);
+          if (data?.avatar_path) {
+            const { data: avatarData } = await supabase.storage.from("kouma-profiles").createSignedUrl(data.avatar_path, 3600);
+            if (active && avatarData?.signedUrl) setProfileAvatarUrl(avatarData.signedUrl);
+          }
           setProfileName(data?.display_name || "");
           setProfileUsername(data?.username || "");
           setProfileBio(data?.bio || "");
@@ -398,8 +404,9 @@ export default function App() {
           <Search size={18} className="topbar-search-submit" />
         </div>
         <div className="topbar-actions">
-          <a className="topbar-icon" href="#notifications" aria-label="Notifications"><Bell size={19} /></a>
-          <a className="topbar-avatar" href="#profil" aria-label="Mon profil"><UserRound size={20} /></a>
+          <a className="topbar-icon" href="#notifications" aria-label="Notifications" title="Notifications"><Bell size={19} /></a>
+          <a className="topbar-icon" href="#messages" aria-label="Messages" title="Messages"><MessageCircle size={19} /></a>
+          <a className="topbar-avatar" href="#profil" aria-label="Mon profil" title="Mon profil">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="" /> : <UserRound size={20} />}</a>
           <span className="account-email">{session.user.email || session.user.phone || "Compte KOUMA"}</span>
           <button className="signout-button" onClick={handleSignOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={18} /></button>
           <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
