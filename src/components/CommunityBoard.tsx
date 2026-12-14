@@ -16,7 +16,7 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator }: 
  const [responses,setResponses]=useState<Record<string,string>>({});
  const [form,setForm]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[venue,setVenue]=useState("");
- const [start,setStart]=useState(""),[end,setEnd]=useState(""),[capacity,setCapacity]=useState("");
+ const [start,setStart]=useState(""),[end,setEnd]=useState("");
  const [visibility,setVisibility]=useState<"city"|"neighborhood">("city");
  const [notice,setNotice]=useState(""),[error,setError]=useState("");
  const load=useCallback(async()=>{
@@ -48,10 +48,10 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator }: 
   else{
    const s=new Date(start),f=new Date(end);
    if(!start||!end||s<=new Date()||f<=s){setError("Choisissez une date future et une fin postérieure au début.");setBusy(false);return;}
-   result=await supabase.from("community_events").insert({...common,title:title.trim(),description:body.trim(),venue:venue.trim(),starts_at:s.toISOString(),ends_at:f.toISOString(),capacity:capacity?Number(capacity):null});
+   result=await supabase.from("community_events").insert({...common,title:title.trim(),description:body.trim(),venue:venue.trim(),starts_at:s.toISOString(),ends_at:f.toISOString()});
   }
   if(result.error)setError("Envoi impossible. Vérifiez les champs et votre session.");
-  else{setNotice("Proposition envoyée. Elle sera visible après validation.");setTitle("");setBody("");setVenue("");setStart("");setEnd("");setCapacity("");setForm(false);await load();}
+  else{setNotice("Proposition envoyée. Elle sera visible après validation.");setTitle("");setBody("");setVenue("");setStart("");setEnd("");setForm(false);await load();}
   setBusy(false);
  }
  async function moderate(table:"community_announcements"|"community_events",id:string,status:string){
@@ -67,6 +67,14 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator }: 
   setBusy(false);
  }
  const items=tab==="announcements"?announcements:events;
+ const now=Date.now();
+ const visibleItems=items.filter(x=>{
+  const visible=x.visibility==="city"||(Boolean(neighborhoodId)&&x.neighborhood_id===neighborhoodId);
+  const active=tab==="announcements"
+   ? Boolean(x.expires_at&&new Date(x.expires_at).getTime()>now)
+   : Boolean(x.ends_at&&new Date(x.ends_at).getTime()>now);
+  return (x.status==="published"&&visible&&active)||x.author_id===userId||(isModerator&&x.status==="pending");
+ });
  return <section id="annonces-evenements" style={{...box,margin:"18px 0",padding:18}}>
   <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"center"}}>
    <div><small style={{color:"#d97706",fontWeight:800,letterSpacing:1}}>VIE COMMUNAUTAIRE</small><h2 style={{margin:"5px 0",color:"#172033"}}>Annonces & événements</h2><p style={{...muted,margin:0}}>Informations locales, rencontres et activités de Bouaké.</p></div>
@@ -84,7 +92,6 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator }: 
     <label style={muted}>Lieu<input style={field} value={venue} onChange={e=>setVenue(e.target.value.slice(0,180))} minLength={2} maxLength={180} required/></label>
     <label style={muted}>Début<input style={field} type="datetime-local" value={start} onChange={e=>setStart(e.target.value)} required/></label>
     <label style={muted}>Fin<input style={field} type="datetime-local" value={end} onChange={e=>setEnd(e.target.value)} required/></label>
-    <label style={muted}>Capacité (facultatif)<input style={field} type="number" min="1" max="100000" value={capacity} onChange={e=>setCapacity(e.target.value)}/></label>
    </>}
    <label style={muted}>Diffusion<select style={field} value={visibility} onChange={e=>setVisibility(e.target.value as "city"|"neighborhood")}><option value="city">Toute la ville</option><option value="neighborhood" disabled={!neighborhoodId}>Mon quartier uniquement</option></select></label>
    <p style={muted}>Toute proposition attend une validation de modération avant diffusion.</p>
@@ -92,14 +99,14 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator }: 
   </form>}
   {notice&&<p role="status" style={{...muted,color:"#166534"}}>{notice}</p>}{error&&<p role="alert" style={{...muted,color:"#b91c1c"}}>{error}</p>}
   {loading?<p style={muted}>Chargement…</p>:<div style={{display:"grid",gap:10}}>
-   {items.filter(x=>x.status==="published"&&(x.visibility==="city"||(neighborhoodId&&x.neighborhood_id===neighborhoodId))||x.author_id===userId||(isModerator&&x.status==="pending")).map(x=><article key={x.id} style={box}>
+   {visibleItems.map(x=><article key={x.id} style={box}>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><strong>{x.title}</strong>{x.status!=="published"&&<small style={{color:"#9a3412"}}>En attente de validation</small>}</div>
     <p style={{...muted,whiteSpace:"pre-wrap"}}>{tab==="events"?x.description:x.body}</p>
     {tab==="events"?<p style={muted}><CalendarDays size={13}/> {new Date(x.starts_at!).toLocaleString("fr-FR")} – {new Date(x.ends_at!).toLocaleString("fr-FR")}<br/>{x.venue}</p>:<p style={muted}>Expire le {new Date(x.expires_at!).toLocaleDateString("fr-FR")}</p>}
     {tab==="events"&&x.status==="published"&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button style={btn} disabled={busy} onClick={()=>void respond(x.id,"going")}>{responses[x.id]==="going"?"✓ Je participe":"Je participe"}</button><button style={{...btn,background:"#64748b"}} disabled={busy} onClick={()=>void respond(x.id,"interested")}>{responses[x.id]==="interested"?"✓ Intéressé":"Intéressé"}</button></div>}
     {isModerator&&x.status==="pending"&&<div style={{display:"flex",gap:8,marginTop:10}}><button style={btn} disabled={busy} onClick={()=>void moderate(tab==="events"?"community_events":"community_announcements",x.id,"published")}>Publier</button><button style={{...btn,background:"#64748b"}} disabled={busy} onClick={()=>void moderate(tab==="events"?"community_events":"community_announcements",x.id,tab==="events"?"cancelled":"archived")}>Refuser</button></div>}
    </article>)}
-   {items.length===0&&<p style={muted}>Aucune publication visible pour le moment.</p>}
+   {visibleItems.length===0&&<p style={muted}>Aucune publication visible pour le moment.</p>}
   </div>}
  </section>;
 }
