@@ -15,6 +15,7 @@ import CommunityMobility from "./components/CommunityMobility";
 import SolidarityHub from "./components/SolidarityHub";
 import OpportunitiesHub from "./components/OpportunitiesHub";
 import AroundYou from "./components/AroundYou";
+import CommunityBoard from "./components/CommunityBoard";
 import KnowledgeHub from "./components/KnowledgeHub";
 import TrustSafetyHub from "./components/TrustSafetyHub";
 import NotificationsHub from "./components/NotificationsHub";
@@ -412,6 +413,7 @@ export default function App() {
         </aside>
         <main className="content" id="accueil">
           <AroundYou neighborhoodId={profile.neighborhood_id || null} />
+          <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} />
           <NotificationsHub userId={session.user.id} />
           <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
           <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
