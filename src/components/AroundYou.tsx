@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertTriangle, Route, ExternalLink } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { startNativeMeshDiscovery, stopNativeMeshDiscovery, getNativeMeshDiscoveryState, onNativeMeshPeer, onNativeMeshError, type NativeMeshPeer } from "../lib/nativeMesh";
 
 type Neighborhood = { id: string; name: string };
 type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; kind: "shop" | "service" | "alert" | "mobility"; createdAt?: string; latitude?: number | null; longitude?: number | null };
@@ -28,6 +29,10 @@ export default function AroundYou({ neighborhoodId }: Props) {
   const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null);
   const [gpsMessage, setGpsMessage] = useState("");
   const [routeMode, setRouteMode] = useState<"car" | "bike" | "foot">("car");
+  const [meshState, setMeshState] = useState<"starting" | "running" | "stopped">("stopped");
+  const [meshPeers, setMeshPeers] = useState<NativeMeshPeer[]>([]);
+  const [meshMessage, setMeshMessage] = useState("");
+  const [meshBusy, setMeshBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
@@ -56,6 +61,34 @@ export default function AroundYou({ neighborhoodId }: Props) {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    const unsubscribePeer = onNativeMeshPeer(peer => {
+      setMeshPeers(current => {
+        const existing = current.filter(item => item.nonce !== peer.nonce);
+        return [...existing, peer].slice(-30);
+      });
+    });
+    const unsubscribeError = onNativeMeshError(message => setMeshMessage(message));
+    void getNativeMeshDiscoveryState().then(setMeshState).catch(() => undefined);
+    return () => { unsubscribePeer(); unsubscribeError(); };
+  }, []);
+
+  async function toggleMesh() {
+    if (meshBusy) return;
+    setMeshBusy(true);
+    setMeshMessage("");
+    try {
+      const nextState = meshState === "running" ? await stopNativeMeshDiscovery() : await startNativeMeshDiscovery();
+      setMeshState(nextState);
+      setMeshMessage(nextState === "running" ? "Recherche des appareils KOUMA à proximité activée." : "Recherche Mesh arrêtée.");
+      if (nextState === "stopped") setMeshPeers([]);
+    } catch (err) {
+      setMeshMessage(err instanceof Error ? err.message : "Service Mesh indisponible.");
+    } finally {
+      setMeshBusy(false);
+    }
+  }
 
   const visible = useMemo(() => places.filter(p => filter === "all" || p.kind === filter)
     .filter(p => !neighborhoodId || !p.neighborhoodId || p.neighborhoodId === neighborhoodId), [places, filter, neighborhoodId]);
@@ -98,6 +131,16 @@ export default function AroundYou({ neighborhoodId }: Props) {
         <a href={mapLink} target="_blank" rel="noreferrer" style={{ ...button, textDecoration: "none" }}>Ouvrir la carte <ExternalLink size={15} /></a>
       </div>
       {gpsMessage && <p role="status" style={{ ...muted, margin: "0 0 12px" }}>{gpsMessage}</p>}
+
+      <div style={{ margin: "0 0 16px", padding: 14, border: "1px solid #dbe3ed", borderRadius: 10, background: "#f8fafc" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div><strong style={{ color: "#172033", fontSize: 14 }}>Mesh de proximité</strong><p style={{ ...muted, margin: "4px 0 0" }}>Détecter les appareils KOUMA proches par Bluetooth, sans publier votre identité.</p></div>
+          <button type="button" style={{ ...button, background: meshState === "running" ? "#fff7ed" : "#1a4d8f", color: meshState === "running" ? "#9a3412" : "#fff", borderColor: meshState === "running" ? "#fed7aa" : "#1a4d8f" }} onClick={() => void toggleMesh()} disabled={meshBusy}>{meshBusy ? "Connexion…" : meshState === "running" ? "Arrêter la recherche" : "Activer Mesh"}</button>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}><span style={{ ...muted, background: "#eaf0f7", padding: "5px 9px", borderRadius: 20 }}>État : {meshState === "running" ? "Recherche active" : meshState === "starting" ? "Démarrage" : "Arrêté"}</span><span style={{ ...muted, background: "#eaf0f7", padding: "5px 9px", borderRadius: 20 }}>{meshPeers.length} appareil(s) détecté(s)</span></div>
+        {meshMessage && <p role="status" style={{ ...muted, margin: "8px 0 0" }}>{meshMessage}</p>}
+        {meshPeers.length > 0 && <p style={{ ...muted, margin: "8px 0 0" }}>Signal Bluetooth des appareils proches : {meshPeers.map(peer => `${peer.rssi} dBm`).join(" · ")}. La détection ne signifie pas encore qu’un échange de messages est disponible.</p>}
+      </div>
       {gps && <div style={{ margin: "0 0 12px" }}><p style={{ ...muted, margin: "0 0 8px" }}>Choisissez votre mode de déplacement. Votre position sera transmise à OpenStreetMap uniquement à l’ouverture de l’itinéraire ; KOUMA ne l’enregistre pas.</p><label style={{ display: "inline-grid", gap: 5, color: "#344054", fontSize: 12, fontWeight: 700 }}>Mode de déplacement<select value={routeMode} onChange={e => setRouteMode(e.target.value as "car" | "bike" | "foot")} style={{ minHeight: 38, padding: "7px 10px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f" }}><option value="car">En voiture</option><option value="bike">À vélo</option><option value="foot">À pied</option></select></label></div>}
 
       <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid #dbe3ed", background: "#eef2f6" }}>
