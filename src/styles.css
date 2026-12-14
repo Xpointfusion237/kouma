@@ -453,3 +453,30 @@ a { color: inherit; text-decoration: none; }
     grid-template-columns:repeat(2,minmax(0,1fr)) !important;
   }
 }
+
+
+/* Pied de page structuré en colonnes comme sur la référence Web 1 */
+.app-footer {
+  display:grid !important;
+  grid-template-columns:1.25fr 1fr 1fr 1.5fr;
+  align-items:start;
+  gap:22px;
+  color:#e5effb !important;
+}
+.footer-brand { display:flex; align-items:center; gap:9px; color:#fff; }
+.footer-mark { color:#ffad32; }
+.footer-brand strong { display:block; font:800 21px Manrope,sans-serif; }
+.footer-brand small { display:block; color:#ffd18f; font-size:9px; }
+.footer-column { display:grid; align-content:start; gap:8px; }
+.footer-column strong { margin-bottom:2px; color:#fff; font-size:11px; }
+.footer-column a,.footer-column span { color:#d5e3f4; font-size:10px; line-height:1.5; text-decoration:none; }
+.footer-column a:hover { color:#ffbd59; text-decoration:underline; }
+.footer-bottom {
+  grid-column:1/-1; display:flex; justify-content:space-between; gap:12px;
+  padding-top:13px; border-top:1px solid rgba(255,255,255,.18);
+  color:#c2d5ec; font-size:9px;
+}
+@media (max-width:720px) {
+  .app-footer { grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px; }
+  .footer-bottom { flex-direction:column; }
+}
