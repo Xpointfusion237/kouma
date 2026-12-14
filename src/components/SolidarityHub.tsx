@@ -70,8 +70,9 @@ export default function SolidarityHub({ userId, neighborhoodId }: Props) {
 
   // Les nouvelles demandes et réponses remontent sans rechargement manuel.
   useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase
+    const client = supabase;
+    if (!client) return;
+    const channel = client
       .channel(`solidarity-live:${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "solidarity_posts" }, () => {
         void loadData();
@@ -80,7 +81,7 @@ export default function SolidarityHub({ userId, neighborhoodId }: Props) {
         void loadData();
       })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => { void client.removeChannel(channel); };
   }, [userId, loadData]);
 
   const visiblePosts = useMemo(
