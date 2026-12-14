@@ -80,8 +80,9 @@ export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
 
   // Synchronise les offres, candidatures et échanges sans imposer d'actualisation manuelle.
   useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase
+    const client = supabase;
+    if (!client) return;
+    const channel = client
       .channel(`opportunities-live:${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "opportunities" }, () => {
         void loadData();
@@ -93,7 +94,7 @@ export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
         void loadData();
       })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => { void client.removeChannel(channel); };
   }, [userId, loadData]);
 
   const ownOffers = useMemo(() => opportunities.filter(item => item.author_id === userId), [opportunities, userId]);
