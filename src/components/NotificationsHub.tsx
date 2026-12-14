@@ -111,10 +111,13 @@ export default function NotificationsHub({ userId }: { userId: string }) {
       .is("read_at", null);
     if (updateError) {
       setError("Le statut de lecture n'a pas pu être enregistré.");
-    } else {
-      setItems(current => current.map(item => item.id === id ? { ...item, read_at: new Date().toISOString() } : item));
+      setSaving(null);
+      return false;
     }
+    const readAt = new Date().toISOString();
+    setItems(current => current.map(item => item.id === id ? { ...item, read_at: readAt } : item));
     setSaving(null);
+    return true;
   };
 
   const markAllRead = async () => {
@@ -184,7 +187,7 @@ export default function NotificationsHub({ userId }: { userId: string }) {
                   <h3 style={{ margin: "0 0 5px", color: "#111827", fontSize: 15 }}>{item.title}</h3>
                   {item.body && <p style={{ margin: "0 0 8px", color: "#475569", fontSize: 13, whiteSpace: "pre-wrap" }}>{item.body}</p>}
                   <time dateTime={item.created_at} style={{ color: "#64748b", fontSize: 11 }}>{new Date(item.created_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</time>
-                  {localAction(item.action_path) && <div style={{ marginTop: 9 }}><a href={item.action_path!} onClick={() => { if (!item.read_at) void markRead(item.id); }} style={{ color: "#1A4D8F", fontWeight: 700, fontSize: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 5 }}>Ouvrir <ExternalLink size={13} /></a></div>}
+                  {localAction(item.action_path) && <div style={{ marginTop: 9 }}><a href={item.action_path!} onClick={(event) => { event.preventDefault(); void (async () => { if (!item.read_at) await markRead(item.id); window.location.assign(item.action_path!); })(); }} style={{ color: "#1A4D8F", fontWeight: 700, fontSize: 12, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 5 }}>Ouvrir <ExternalLink size={13} /></a></div>}
                 </div>
                 {!item.read_at && <button type="button" onClick={() => void markRead(item.id)} disabled={saving !== null} style={actionButton}>{saving === item.id ? "…" : "Marquer lu"}</button>}
               </div>
