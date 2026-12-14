@@ -442,9 +442,9 @@ export default function App() {
               <section id="profil" className="profile-summary"><div className="profile-summary-avatar"><UserRound size={22} /></div><div><strong>{profile.display_name || "Mon profil KOUMA"}</strong><small>@{profile.username || "membre"}</small></div><a href="#profil">Profil membre</a></section>
             </section>
             <aside className="home-context-column" aria-label="Carte et services communautaires">
-              <div id="autour-de-vous"><AroundYou neighborhoodId={profile.neighborhood_id || null} /></div>
+              <AroundYou neighborhoodId={profile.neighborhood_id || null} />
               <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
-              <div id="notifications"><NotificationsHub userId={session.user.id} /></div>
+              <NotificationsHub userId={session.user.id} />
               <div id="entraide"><SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} /></div>
               <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
               <KnowledgeHub userId={session.user.id} />
