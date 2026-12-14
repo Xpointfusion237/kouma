@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Compass,
-  HandHeart, MapPin, Menu, MessageCircle, Radio, ShieldCheck,
+  HandHeart, MapPin, Menu, MessageCircle, Radio, ShieldCheck, CalendarDays,
   ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, Phone, UserRound, Save, AtSign
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
@@ -31,7 +31,8 @@ const modules = [
   { name: "Marché de quartier", description: "Commerces, produits et prix locaux", icon: ShoppingBag, status: "Version initiale disponible" },
   { name: "Opportunités", description: "Emplois, stages, formations et missions", icon: BriefcaseBusiness, status: "Version initiale disponible" },
   { name: "Savoirs pratiques", description: "Guides, tutoriels et réponses utiles", icon: BookOpen, status: "Version initiale disponible" },
-  { name: "Communauté", description: "Un espace local pour les habitants et initiatives", icon: Users, status: "En préparation" },
+  { name: "Communauté", description: "Un espace local pour les habitants et initiatives", icon: Users, status: "Version initiale disponible" },
+  { name: "Annonces & événements", description: "Publier des informations locales et organiser des rencontres", icon: CalendarDays, status: "Version initiale disponible" },
   { name: "Confiance & sécurité", description: "Signalements privés et suivi de modération", icon: ShieldCheck, status: "Version initiale disponible" },
   { name: "Autour de vous", description: "Découvrir les ressources proches sur une carte", icon: MapPin, status: "Version initiale disponible" }
 ];
@@ -404,6 +405,7 @@ export default function App() {
           <a className="side-link" href="#notifications"><Bell size={18} /> Notifications</a>
           <a className="side-link" href="#modules"><Compass size={18} /> Découvrir KOUMA</a>
           <a className="side-link" href="#autour-de-vous"><MapPin size={18} /> Autour de vous</a>
+          <a className="side-link" href="#annonces-evenements"><CalendarDays size={18} /> Annonces & événements</a>
           <a className="side-link" href="#entraide"><HandHeart size={18} /> Entraide</a>
           <a className="side-link" href="#opportunites"><BriefcaseBusiness size={18} /> Opportunités</a>
           <a className="side-link" href="#savoirs-pratiques"><BookOpen size={18} /> Savoirs pratiques</a>
@@ -424,7 +426,7 @@ export default function App() {
           <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
           <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
-          <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les annonces et contenus soumis restent soumis aux règles de validation.</p></div><span className="section-count">13 ESPACES</span></section>
+          <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les annonces et contenus soumis restent soumis aux règles de validation.</p></div><span className="section-count">14 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
           {error && <p className="auth-message error">{error}</p>}
