@@ -71,6 +71,16 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
 
   useEffect(() => { void loadData(); }, [loadData]);
 
+  useEffect(() => {
+    if (!supabase) return;
+    const channel = supabase.channel(`service-hub-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "service_providers" }, () => { void loadData(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "service_requests" }, () => { void loadData(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "service_offers" }, () => { void loadData(); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [loadData, userId]);
+
   const ownProviders = useMemo(() => allProviders.filter(item => item.user_id === userId), [allProviders, userId]);
   const verifiedProviders = useMemo(() => allProviders.filter(item => item.verification_status === "verified"), [allProviders]);
   const myOffers = useMemo(() => offers.filter(item => ownProviders.some(provider => provider.id === item.provider_id)), [offers, ownProviders]);
