@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Compass,
@@ -45,6 +45,10 @@ type AuthMode = "login" | "signup" | "reset";
 export default function App() {
   const [showIntro, setShowIntro] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<"notifications" | "profile" | null>(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [notificationPreview, setNotificationPreview] = useState<any[]>([]);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [session, setSession] = useState<any>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
@@ -160,6 +164,38 @@ export default function App() {
     return () => { active = false; };
   }, [session?.user?.id]);
 
+  // Ferme les menus au clic extérieur et au clavier, sans interférer avec leurs boutons.
+  useEffect(() => {
+    if (!openDropdown) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) setOpenDropdown(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenDropdown(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openDropdown]);
+
+  // Une modale ouverte bloque le défilement de la page et se ferme avec Échap.
+  useEffect(() => {
+    if (!showProfileModal) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowProfileModal(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showProfileModal]);
+
   // Compteur du badge de notifications, synchronisé avec les événements en direct.
   useEffect(() => {
     const client = supabase;
@@ -170,12 +206,13 @@ export default function App() {
     }
     let active = true;
     const refreshCount = async () => {
-      const { count, error: countError } = await client
-        .from("notifications")
-        .select("id", { count: "exact", head: true })
-        .eq("recipient_id", userId)
-        .is("read_at", null);
-      if (active && !countError) setUnreadNotifications(count || 0);
+      const [{ count, error: countError }, { data: preview, error: previewError }] = await Promise.all([
+        client.from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", userId).is("read_at", null),
+        client.from("notifications").select("id,title,body,action_path,created_at,read_at").eq("recipient_id", userId).order("created_at", { ascending: false }).limit(5)
+      ]);
+      if (!active) return;
+      if (!countError) setUnreadNotifications(count || 0);
+      if (!previewError) setNotificationPreview(preview || []);
     };
     void refreshCount();
     const channel = client
@@ -438,10 +475,38 @@ export default function App() {
           <input type="search" aria-label="Rechercher sur KOUMA" placeholder="Rechercher sur KOUMA…" />
           <Search size={18} className="topbar-search-submit" />
         </div>
-        <div className="topbar-actions">
-          <a className="topbar-icon" href="#notifications" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} non lues` : "Notifications"} title="Notifications" style={{ position: "relative" }}><Bell size={19} />{unreadNotifications > 0 && <span aria-hidden="true" style={{ position: "absolute", top: -5, right: -6, minWidth: 17, height: 17, padding: "0 4px", borderRadius: 99, background: "#FF8C00", color: "#fff", fontSize: 10, fontWeight: 800, lineHeight: "17px", textAlign: "center", border: "2px solid #fff" }}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}</a>
+        <div className="topbar-actions" ref={dropdownRef}>
+          <div className="topbar-dropdown-anchor">
+            <button type="button" className="topbar-icon" aria-expanded={openDropdown === "notifications"} aria-controls="kouma-notification-dropdown" onClick={() => setOpenDropdown(value => value === "notifications" ? null : "notifications")} aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} non lues` : "Notifications"} title="Notifications">
+              <Bell size={19} />{unreadNotifications > 0 && <span aria-hidden="true" className="topbar-unread-badge">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
+            </button>
+            {openDropdown === "notifications" && <section className="topbar-dropdown notification-dropdown" id="kouma-notification-dropdown" aria-label="Notifications récentes">
+              <div className="dropdown-heading"><strong>Notifications</strong><span>{unreadNotifications} non lue(s)</span></div>
+              {notificationPreview.length === 0 ? <p className="dropdown-empty">Aucune notification pour le moment.</p> : notificationPreview.map(item => <a className={`dropdown-notification ${item.read_at ? "" : "unread"}`} key={item.id} href={item.action_path && item.action_path.startsWith("/") && !item.action_path.startsWith("//") ? item.action_path : "#notifications"} onClick={async event => {
+                setOpenDropdown(null);
+                if (!item.read_at && supabase) {
+                  event.preventDefault();
+                  const { error: updateError } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", item.id).eq("recipient_id", session.user.id);
+                  if (!updateError && item.action_path && item.action_path.startsWith("/") && !item.action_path.startsWith("//")) window.location.assign(item.action_path);
+                  else if (!updateError) window.location.hash = "notifications";
+                }
+              }}>
+                <span className="dropdown-notification-dot" aria-hidden="true" />
+                <span><strong>{item.title}</strong>{item.body && <small>{item.body}</small>}<time>{new Date(item.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</time></span>
+              </a>)}
+              <a className="dropdown-view-all" href="#notifications" onClick={() => setOpenDropdown(null)}>Voir toutes les notifications</a>
+            </section>}
+          </div>
           <a className="topbar-icon" href="#messages" aria-label="Messages" title="Messages"><MessageCircle size={19} /></a>
-          <a className="topbar-avatar" href="#profil" aria-label="Mon profil" title="Mon profil">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="" /> : <UserRound size={20} />}</a>
+          <div className="topbar-dropdown-anchor">
+            <button type="button" className="topbar-avatar" aria-expanded={openDropdown === "profile"} aria-controls="kouma-profile-dropdown" onClick={() => setOpenDropdown(value => value === "profile" ? null : "profile")} aria-label="Ouvrir le menu du profil" title="Mon profil">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="" /> : <UserRound size={20} />}</button>
+            {openDropdown === "profile" && <section className="topbar-dropdown profile-dropdown" id="kouma-profile-dropdown" aria-label="Menu du profil">
+              <div className="profile-dropdown-summary"><strong>{profile?.display_name || "Membre KOUMA"}</strong><small>@{profile?.username || "identifiant à définir"}</small></div>
+              <button type="button" onClick={() => { setOpenDropdown(null); setShowProfileModal(true); }}>Modifier mon profil</button>
+              <a href="#profil" onClick={() => setOpenDropdown(null)}>Voir mon espace profil</a>
+              <button type="button" className="dropdown-signout" onClick={() => { setOpenDropdown(null); void handleSignOut(); }}><LogOut size={15} /> Se déconnecter</button>
+            </section>}
+          </div>
           <span className="account-email">{session.user.email || session.user.phone || "Compte KOUMA"}</span>
           <button className="signout-button" onClick={handleSignOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={18} /></button>
           <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
@@ -488,7 +553,7 @@ export default function App() {
             <aside className="home-context-column" aria-label="Carte et services communautaires">
               <AroundYou neighborhoodId={profile.neighborhood_id || null} />
               <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
-              <NotificationsHub userId={session.user.id} />
+              <div id="notifications"><NotificationsHub userId={session.user.id} /></div>
               <div id="entraide"><SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} /></div>
               <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
               <KnowledgeHub userId={session.user.id} />
@@ -513,6 +578,20 @@ export default function App() {
           </footer>
         </main>
       </div>
+      {showProfileModal && (
+        <div className="kouma-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowProfileModal(false); }}>
+          <section className="kouma-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+            <div className="kouma-modal-header"><div><span>ESPACE PERSONNEL</span><h2 id="profile-modal-title">Modifier mon profil</h2></div><button type="button" className="kouma-modal-close" onClick={() => setShowProfileModal(false)} aria-label="Fermer"><X size={19} /></button></div>
+            <form className="profile-modal-form" onSubmit={async event => { await handleProfileSave(event); }}>
+              <label>Nom affiché<input value={profileName} onChange={event => setProfileName(event.target.value)} minLength={1} maxLength={80} required /></label>
+              <label>Identifiant KOUMA<input value={profileUsername} onChange={event => setProfileUsername(event.target.value)} minLength={3} maxLength={30} required /></label>
+              <label>Présentation<textarea value={profileBio} onChange={event => setProfileBio(event.target.value)} maxLength={500} rows={4} /></label>
+              {profileError && <p className="auth-message error" role="alert">{profileError}</p>}
+              <div className="kouma-modal-actions"><button type="button" className="modal-secondary" onClick={() => setShowProfileModal(false)}>Annuler</button><button type="submit" className="modal-primary" disabled={profileSaving}>{profileSaving ? "Enregistrement…" : "Enregistrer"}</button></div>
+            </form>
+          </section>
+        </div>
+      )}
       <nav className="mobile-nav" aria-label="Navigation principale">
         <a className="active" href="#accueil"><Activity size={19} /><span>Accueil</span></a>
         <a href="#autour-de-vous"><Compass size={19} /><span>Explorer</span></a>
