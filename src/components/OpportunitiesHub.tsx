@@ -78,6 +78,24 @@ export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
 
   useEffect(() => { void loadData(); }, [loadData]);
 
+  // Synchronise les offres, candidatures et échanges sans imposer d'actualisation manuelle.
+  useEffect(() => {
+    if (!supabase) return;
+    const channel = supabase
+      .channel(`opportunities-live:${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "opportunities" }, () => {
+        void loadData();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "opportunity_applications" }, () => {
+        void loadData();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "opportunity_messages" }, () => {
+        void loadData();
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [userId, loadData]);
+
   const ownOffers = useMemo(() => opportunities.filter(item => item.author_id === userId), [opportunities, userId]);
   const publicOffers = useMemo(() => opportunities.filter(item =>
     item.status === "published" && item.moderation_status === "approved" &&
@@ -232,7 +250,7 @@ export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
         {loading ? <p style={muted}>Chargement…</p> : publicOffers.length === 0 ? <p style={muted}>Aucune opportunité validée pour le moment. Les annonces vérifiées apparaîtront ici.</p> : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))", gap: 12, marginTop: 14 }}>
             {publicOffers.map(item => {
-              const alreadyApplied = myApplications.some(app => app.opportunity_id === item.id && app.status !== "withdrawn");
+              const alreadyApplied = myApplications.some(app => app.opportunity_id === item.id);
               return <article key={item.id} style={{ border: "1px solid #e5eaf0", borderRadius: 11, padding: 14, display: "grid", alignContent: "start", gap: 8 }}>
                 <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800 }}>{typeName(item.opportunity_type).toUpperCase()} · {categoryName(item.category_id).toUpperCase()}</span>
                 <strong style={{ color: "#172033", fontSize: 14 }}>{item.title}</strong>
@@ -241,7 +259,7 @@ export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
                 <small style={muted}>{item.city}{item.location_label ? " · " + item.location_label : ""} · {modeName(item.work_mode)}{item.contract_type ? " · " + contractName(item.contract_type) : ""}</small>
                 <strong style={{ color: "#17633c", fontSize: 12 }}>{money(item)}</strong>
                 {item.application_deadline && <small style={muted}><CalendarDays size={12} style={{ display: "inline", verticalAlign: "middle" }} /> Date limite : {new Date(item.application_deadline + "T00:00:00").toLocaleDateString("fr-FR")}</small>}
-                {item.author_id !== userId && <button type="button" disabled={alreadyApplied} onClick={() => { setTarget(item); setApplicationText(""); }} style={{ ...button, opacity: alreadyApplied ? .55 : 1 }}>{alreadyApplied ? "Candidature envoyée" : "Candidater"}</button>}
+                {item.author_id !== userId && <button type="button" disabled={alreadyApplied} onClick={() => { setTarget(item); setApplicationText(""); }} style={{ ...button, opacity: alreadyApplied ? .55 : 1 }}>{alreadyApplied ? "Candidature déjà enregistrée" : "Candidater"}</button>}
               </article>;
             })}
           </div>
