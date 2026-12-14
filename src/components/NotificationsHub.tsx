@@ -29,6 +29,8 @@ const categoryLabels: Record<string, string> = {
 };
 
 type Filter = "all" | "unread";
+type NotificationPreferences = { in_app_enabled: boolean; category_settings: Record<string, boolean>; muted_until: string | null };
+const preferenceCategories = Object.keys(categoryLabels);
 
 export default function NotificationsHub({ userId }: { userId: string }) {
   const [items, setItems] = useState<NotificationRow[]>([]);
@@ -38,6 +40,8 @@ export default function NotificationsHub({ userId }: { userId: string }) {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [preferences, setPreferences] = useState<NotificationPreferences>({ in_app_enabled: true, category_settings: {}, muted_until: null });
+  const [preferencesSaving, setPreferencesSaving] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase || !userId) {
@@ -135,7 +139,7 @@ export default function NotificationsHub({ userId }: { userId: string }) {
       setError("Impossible de marquer toutes les notifications comme lues.");
     } else {
       setItems(current => current.map(item => item.read_at ? item : { ...item, read_at: readAt }));
-      setNotice("Toutes les notifications chargées ont été marquées comme lues.");
+      setNotice("Toutes vos notifications non lues ont été marquées comme lues.");
     }
     setSaving(null);
   };
@@ -184,6 +188,29 @@ export default function NotificationsHub({ userId }: { userId: string }) {
     setSaving(null);
   };
 
+  const savePreferences = async (next: NotificationPreferences) => {
+    if (!supabase || preferencesSaving) return;
+    setPreferencesSaving(true);
+    setError("");
+    setNotice("");
+    const { error: saveError } = await supabase
+      .from("notification_preferences")
+      .upsert({
+        user_id: userId,
+        in_app_enabled: next.in_app_enabled,
+        category_settings: next.category_settings,
+        muted_until: next.muted_until,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+    if (saveError) {
+      setError("Impossible d'enregistrer vos préférences. Réessayez.");
+    } else {
+      setPreferences(next);
+      setNotice("Préférences de notification enregistrées.");
+    }
+    setPreferencesSaving(false);
+  };
+
   const localAction = (path: string | null) => !!path && path.startsWith("/") && !path.startsWith("//");
 
   return (
@@ -223,6 +250,38 @@ export default function NotificationsHub({ userId }: { userId: string }) {
           ))}
         </div>
       )}
+
+      <details style={{ margin: "0 0 16px", border: "1px solid #e2e8f0", borderRadius: 12, padding: 13 }}>
+        <summary style={{ cursor: "pointer", color: "#1A4D8F", fontWeight: 800, fontSize: 13 }}>Préférences de notification</summary>
+        <div style={{ display: "grid", gap: 11, marginTop: 13 }}>
+          <label style={preferenceRow}>
+            <span><strong>Notifications dans KOUMA</strong><small style={preferenceHint}>Activer ou suspendre toutes les notifications de cette boîte.</small></span>
+            <input type="checkbox" checked={preferences.in_app_enabled} disabled={preferencesSaving} onChange={event => void savePreferences({ ...preferences, in_app_enabled: event.target.checked })} />
+          </label>
+          <div>
+            <strong style={{ color: "#334155", fontSize: 12 }}>Choisir les catégories reçues</strong>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 8, marginTop: 8 }}>
+              {preferenceCategories.map(key => (
+                <label key={key} style={preferenceRow}>
+                  <span style={{ fontSize: 12 }}>{categoryLabels[key]}</span>
+                  <input type="checkbox" checked={preferences.category_settings[key] !== false} disabled={preferencesSaving || !preferences.in_app_enabled} onChange={event => void savePreferences({ ...preferences, category_settings: { ...preferences.category_settings, [key]: event.target.checked } })} />
+                </label>
+              ))}
+            </div>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <span><strong style={{ fontSize: 12, color: "#334155" }}>Mettre en pause</strong><small style={preferenceHint}>Suspendre temporairement toutes les catégories.</small></span>
+            <select value={preferences.muted_until && Date.parse(preferences.muted_until) > Date.now() ? (Date.parse(preferences.muted_until) - Date.now() <= 3600000 ? "1" : Date.parse(preferences.muted_until) - Date.now() <= 28800000 ? "8" : "24") : "0"} disabled={preferencesSaving || !preferences.in_app_enabled} onChange={event => {
+              const hours = Number(event.target.value);
+              const muted_until = hours ? new Date(Date.now() + hours * 3600000).toISOString() : null;
+              void savePreferences({ ...preferences, muted_until });
+            }} style={{ border: "1px solid #cbd5e1", borderRadius: 8, padding: "7px 9px", color: "#1f2937", background: "#fff" }}>
+              <option value="0">Aucune pause</option><option value="1">1 heure</option><option value="8">8 heures</option><option value="24">24 heures</option>
+            </select>
+          </label>
+          {preferencesSaving && <small style={{ color: "#64748b" }}>Enregistrement…</small>}
+        </div>
+      </details>
 
       {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
       {notice && <p role="status" style={{ color: "#17663a", fontSize: 13 }}>{notice}</p>}
@@ -300,3 +359,11 @@ const filterButton = (active: boolean): React.CSSProperties => ({
   color: active ? "#1A4D8F" : "#475569", padding: "7px 12px",
   fontSize: 12, fontWeight: 700, cursor: "pointer",
 });
+
+const preferenceRow: React.CSSProperties = {
+  display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
+  border: "1px solid #e2e8f0", borderRadius: 9, padding: "8px 10px", color: "#334155",
+};
+const preferenceHint: React.CSSProperties = {
+  display: "block", color: "#64748b", fontSize: 11, fontWeight: 400, marginTop: 3,
+};
