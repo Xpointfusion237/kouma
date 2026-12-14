@@ -247,11 +247,6 @@ export default function AroundYou({ neighborhoodId }: Props) {
         {!loading && mapPlaces.length === 0 && <div className="kouma-map-empty">Les repères apparaîtront ici dès que les activités disposeront d’une position publique vérifiée.</div>}
         <div className="kouma-map-count">{mapPlaces.length} repère(s) géolocalisé(s)</div>
       </div>
-      <div className="kouma-map-legend">
-        <span><i className="legend-shop" /> Commerces</span><span><i className="legend-product" /> Produits</span><span><i className="legend-service" /> Services</span><span><i className="legend-alert" /> Alertes</span><span><i className="legend-mobility" /> Mobilité</span>
-        <span><i className="legend-solidarity" /> Entraide</span><span><i className="legend-opportunity" /> Opportunités</span><span><i className="legend-mesh" /> Mesh : {meshPeers.length} appareil(s) détecté(s) près de vous</span>
-      </div>
-      <p style={{ ...muted, margin: "7px 0 0" }}>Carte © OpenStreetMap contributors. Les bulles représentent uniquement les lieux dont les coordonnées publiques ont été renseignées. Les profils de Koumayeurs ne révèlent aucune position GPS. Les appareils Mesh sont détectés localement et ne sont pas placés sur la carte.</p>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 7, margin: "18px 0 12px" }}>
         {kinds.map(item => {
