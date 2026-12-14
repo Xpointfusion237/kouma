@@ -26,6 +26,15 @@ const panel: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", 
 const button: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 39, padding: "8px 12px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
 const muted: CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.55 };
 
+function distanceKm(a: { lat: number; lon: number }, b: { latitude?: number | null; longitude?: number | null }) {
+  if (!Number.isFinite(b.latitude) || !Number.isFinite(b.longitude)) return null;
+  const radians = (value: number) => value * Math.PI / 180;
+  const dLat = radians((b.latitude as number) - a.lat);
+  const dLon = radians((b.longitude as number) - a.lon);
+  const value = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.latitude as number)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
 export default function AroundYou({ neighborhoodId }: Props) {
   const [places, setPlaces] = useState<Place[]>([]);
   const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
@@ -134,8 +143,25 @@ export default function AroundYou({ neighborhoodId }: Props) {
     }
   }
 
-  const visible = useMemo(() => places.filter(p => filter === "all" || p.kind === filter)
-    .filter(p => !neighborhoodId || !p.neighborhoodId || p.neighborhoodId === neighborhoodId), [places, filter, neighborhoodId]);
+  const visible = useMemo(() => {
+    const filtered = places.filter(p => filter === "all" || p.kind === filter)
+      .filter(p => !neighborhoodId || !p.neighborhoodId || p.neighborhoodId === neighborhoodId);
+    if (!gps) return filtered;
+    return filtered.sort((a, b) => {
+      const da = distanceKm(gps, a);
+      const db = distanceKm(gps, b);
+      if (da === null && db === null) return 0;
+      if (da === null) return 1;
+      if (db === null) return -1;
+      return da - db;
+    });
+  }, [places, filter, neighborhoodId, gps]);
+
+  function clearLocation() {
+    setGps(null);
+    setGpsMessage("Position locale effacée de cette session.");
+    setSelectedPlaceId(null);
+  }
 
   function locate() {
     setGpsMessage("");
@@ -183,6 +209,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
 
       <div style={{ display: "flex", gap: 9, flexWrap: "wrap", margin: "16px 0" }}>
         <button style={{ ...button, background: gps ? "#e8f1fb" : "#1a4d8f", color: gps ? "#1a4d8f" : "#fff", borderColor: "#1a4d8f" }} onClick={locate}><Navigation size={16} /> {gps ? "Actualiser ma position" : "Me localiser"}</button>
+        {gps && <button type="button" style={button} onClick={clearLocation}>Effacer ma position</button>}
         <a href={mapLink} target="_blank" rel="noreferrer" style={{ ...button, textDecoration: "none" }}>Ouvrir la carte <ExternalLink size={15} /></a>
       </div>
       {gpsMessage && <p role="status" style={{ ...muted, margin: "0 0 12px" }}>{gpsMessage}</p>}
@@ -244,6 +271,7 @@ export default function AroundYou({ neighborhoodId }: Props) {
               {place.tag && <small style={{ display: "inline-block", marginTop: 7, padding: "4px 7px", borderRadius: 6, background: "#fff7ed", color: "#9a3412", fontWeight: 700 }}>{place.tag}</small>}
               <p style={{ ...muted, margin: "9px 0 4px" }}>{place.detail}</p>
               <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={13} />{place.area}</small>
+              {gps && distanceKm(gps, place) !== null && <small style={{ color: "#1a4d8f", display: "block", marginTop: 5, fontWeight: 700 }}>{distanceKm(gps, place)!.toFixed(1).replace(".", ",")} km de vous</small>}
               {routeLink(place) && <a href={routeLink(place)!} target="_blank" rel="noreferrer" style={{ ...button, marginTop: 10, minHeight: 36, textDecoration: "none" }}><Route size={15} /> Calculer l’itinéraire</a>}
               {place.kind !== "opportunity" && place.kind !== "member" && place.kind !== "product" && place.kind !== "announcement" && place.kind !== "event" && <button type="button" title="Ouvrir le formulaire de signalement privé" onClick={() => { window.dispatchEvent(new CustomEvent("kouma-report-target", { detail: { targetType: place.kind === "shop" ? "market_shop" : place.kind === "service" ? "service_provider" : place.kind === "alert" ? "community_alert" : place.kind === "mobility" ? "mobility_report" : "solidarity_post", targetId: place.id } })); document.getElementById("confiance-securite")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ ...button, marginTop: 9, minHeight: 36 }}><AlertTriangle size={14} /> Signaler cet élément</button>}
               {gps && !routeLink(place) && (place.kind === "shop" || place.kind === "service" || place.kind === "mobility") && <p style={{ ...muted, margin: "8px 0 0" }}>Position publique du lieu non renseignée.</p>}
