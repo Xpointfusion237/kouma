@@ -182,3 +182,29 @@ a { color: inherit; text-decoration: none; }
   .sidebar { top: 116px; }
   .content { padding-top: 10px; }
 }
+
+
+/* Carte communautaire KOUMA et bulles d'activités */
+.kouma-live-map { height: min(66vh, 610px); min-height: 430px; position: relative; overflow: hidden; border: 1px solid #cbd5e1; border-radius: 12px; background: #e7edf2; isolation: isolate; }
+.kouma-live-map iframe { display: block; width: 100%; height: 100%; border: 0; }
+.kouma-map-label, .kouma-map-count { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid rgba(203,213,225,.9); border-radius: 8px; background: rgba(255,255,255,.95); color: #1a4d8f; font-size: 10px; font-weight: 800; letter-spacing: .05em; box-shadow: 0 2px 8px rgba(15,23,42,.12); }
+.kouma-map-label { top: 12px; left: 12px; }
+.kouma-map-count { right: 12px; bottom: 12px; color: #334155; font-weight: 700; letter-spacing: 0; }
+.kouma-map-pin { position: absolute; z-index: 2; transform: translate(-50%,-50%); width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid #fff; border-radius: 50% 50% 50% 8px; color: #fff; background: #1a4d8f; box-shadow: 0 2px 9px rgba(15,23,42,.3); cursor: pointer; }
+.kouma-map-pin:hover, .kouma-map-pin.is-selected { z-index: 4; transform: translate(-50%,-50%) scale(1.18); outline: 3px solid rgba(26,77,143,.2); }
+.kouma-map-pin.pin-shop { background: #1a4d8f; }
+.kouma-map-pin.pin-service { background: #0f766e; }
+.kouma-map-pin.pin-alert { background: #dc2626; }
+.kouma-map-pin.pin-mobility { background: #d97706; }
+.kouma-map-popup { position: absolute; z-index: 5; left: 50%; bottom: 54px; transform: translateX(-50%); width: min(310px, calc(100% - 28px)); display: grid; gap: 6px; padding: 14px; border: 1px solid #dbe3ed; border-radius: 10px; background: #fff; color: #172033; box-shadow: 0 8px 24px rgba(15,23,42,.2); }
+.kouma-map-popup > button { position: absolute; top: 5px; right: 8px; border: 0; background: transparent; color: #64748b; font-size: 22px; cursor: pointer; }
+.kouma-map-popup strong { padding-right: 18px; font-size: 13px; }
+.kouma-map-popup span { color: #475569; font-size: 11px; line-height: 1.5; }
+.kouma-map-popup small { display: flex; align-items: center; gap: 4px; color: #64748b; font-size: 10px; }
+.kouma-map-empty { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(360px, calc(100% - 36px)); padding: 12px 14px; border: 1px solid #dbe3ed; border-radius: 9px; background: rgba(255,255,255,.94); color: #475569; font-size: 12px; line-height: 1.5; text-align: center; pointer-events: none; }
+.kouma-map-you { position: absolute; z-index: 3; transform: translate(-50%,-50%); padding: 5px 8px; border: 2px solid white; border-radius: 20px; background: #2563eb; color: white; font-size: 10px; font-weight: 800; box-shadow: 0 2px 8px #64748b; }
+.kouma-map-legend { display: flex; flex-wrap: wrap; gap: 9px 16px; margin: 10px 2px 2px; color: #475569; font-size: 10px; }
+.kouma-map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.kouma-map-legend i { width: 9px; height: 9px; display: inline-block; border-radius: 50%; background: #1a4d8f; }
+.kouma-map-legend .legend-service { background: #0f766e; }.kouma-map-legend .legend-alert { background: #dc2626; }.kouma-map-legend .legend-mobility { background: #d97706; }.kouma-map-legend .legend-mesh { background: #64748b; }
+@media (max-width: 720px) { .kouma-live-map { height: 62vh; min-height: 390px; } .kouma-map-label { top: 8px; left: 8px; font-size: 9px; } .kouma-map-count { right: 8px; bottom: 8px; font-size: 9px; } }
