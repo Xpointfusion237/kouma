@@ -387,7 +387,7 @@ a { color: inherit; text-decoration: none; }
   border-radius:12px !important;
   background:
     linear-gradient(90deg,rgba(8,35,72,.91) 0%,rgba(12,53,101,.78) 48%,rgba(12,53,101,.18) 100%),
-    url("https://res.cloudinary.com/yafohi-travel/image/upload/f_auto/v1696844778/images/articles/bouake-a-uhrqoq955sd.jpg") center 48%/cover no-repeat,
+    url("/assets/splash/splash-background.png") center 48%/cover no-repeat,
     #174b83 !important;
 }
 .home-hero-copy { max-width:620px; }
@@ -434,4 +434,22 @@ a { color: inherit; text-decoration: none; }
   .home-context-column .kouma-live-map { height:260px; min-height:240px; }
   .module-grid { grid-template-columns:1fr; }
   .app-footer { margin-bottom:-88px !important; padding-bottom:100px !important; }
+}
+
+
+/* Marché intégré sous le fil, avec une sélection basée uniquement sur le catalogue validé */
+.home-market-section { margin-top:22px; min-width:0; }
+.home-market-section > section { margin-top:0 !important; }
+.home-market-section [aria-label="Produits récemment publiés"] > div:last-child {
+  grid-template-columns:repeat(4,minmax(0,1fr));
+}
+@media (max-width:900px) {
+  .home-market-section [aria-label="Produits récemment publiés"] > div:last-child {
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  }
+}
+@media (max-width:560px) {
+  .home-market-section [aria-label="Produits récemment publiés"] > div:last-child {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
 }
