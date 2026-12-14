@@ -19,6 +19,7 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
+import org.xpointfusion.kouma.mesh.BleMeshController
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
     private var pendingMediaRequest: PermissionRequest? = null
     private var pendingMediaResources: Array<String> = emptyArray()
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private var bleMeshController: BleMeshController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,6 +98,7 @@ class MainActivity : Activity() {
             }
         }
 
+        bleMeshController = BleMeshController(this, webView)
         installNativeMessageBridge(webView)
         setContentView(webView)
         if (savedInstanceState == null) webView.loadUrl(KOUMA_URL)
@@ -138,6 +141,12 @@ class MainActivity : Activity() {
                             .put("protocolVersion", BRIDGE_PROTOCOL_VERSION))
                     replyProxy.postMessage(response.toString())
                 }
+                "meshStart" -> bleMeshController?.start(replyProxy, requestId)
+                    ?: replyProxy.postMessage(JSONObject().put("id", requestId).put("ok", false).put("error", "Service Mesh indisponible.").toString())
+                "meshStop" -> bleMeshController?.stop(replyProxy, requestId)
+                    ?: replyProxy.postMessage(JSONObject().put("id", requestId).put("ok", false).put("error", "Service Mesh indisponible.").toString())
+                "meshStatus" -> bleMeshController?.status(replyProxy, requestId)
+                    ?: replyProxy.postMessage(JSONObject().put("id", requestId).put("ok", false).put("error", "Service Mesh indisponible.").toString())
                 "verifySession" -> {
                     val accessToken = request.optString("accessToken")
                     if (accessToken.length !in 40..MAX_ACCESS_TOKEN_LENGTH ||
@@ -271,6 +280,10 @@ class MainActivity : Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == BleMeshController.PERMISSION_REQUEST) {
+            bleMeshController?.onRequestPermissionsResult(requestCode)
+            return
+        }
         if (requestCode != MEDIA_PERMISSION_REQUEST) return
         val request = pendingMediaRequest ?: return
         val allowed = pendingMediaResources.filter { resource ->
@@ -303,6 +316,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        bleMeshController?.destroy()
+        bleMeshController = null
         clearPendingMediaRequest()
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
