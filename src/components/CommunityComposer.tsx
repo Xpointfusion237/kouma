@@ -30,6 +30,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   const [reactions, setReactions] = useState<FeedReaction[]>([]);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentBusy, setCommentBusy] = useState<string | null>(null);
+  const [commentDeleteBusy, setCommentDeleteBusy] = useState<string | null>(null);
   const [reportingPost, setReportingPost] = useState<string | null>(null);
   const [reportReasons, setReportReasons] = useState<Record<string,string>>({});
   const [reportDetails, setReportDetails] = useState<Record<string,string>>({});
@@ -124,6 +125,16 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     if (commentError) setError("Commentaire non envoyé. Réessayez.");
     else { setCommentDrafts(current => ({ ...current, [postId]: "" })); await load(); }
     setCommentBusy(null);
+  }
+
+  async function deleteComment(comment: FeedComment) {
+    if (!supabase || comment.author_id !== userId || commentDeleteBusy) return;
+    if (!window.confirm("Supprimer votre commentaire ? Cette action est définitive.")) return;
+    setCommentDeleteBusy(comment.id); setError("");
+    const { error: deleteError } = await supabase.from("community_post_comments").delete().eq("id", comment.id).eq("author_id", userId);
+    if (deleteError) setError("Impossible de supprimer ce commentaire.");
+    else { setComments(current => current.filter(item => item.id !== comment.id)); setNotice("Votre commentaire a été supprimé."); }
+    setCommentDeleteBusy(null);
   }
 
   async function toggleLike(postId: string) {
@@ -310,6 +321,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
           {comments.filter(x => x.post_id === post.id).map(comment => <div key={comment.id} style={{ background: "#f5f7fa", borderRadius: 10, padding: "8px 11px" }}>
             <strong style={{ fontSize: 13, color: "#172033" }}>{comment.author_name}</strong>
             <p style={{ margin: "3px 0 0", color: "#263445", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 14 }}>{comment.body}</p>
+            {comment.author_id === userId && <button type="button" style={{ ...secondary, color: "#b91c1c", padding: "4px 8px", marginTop: 6, fontSize: 12 }} disabled={commentDeleteBusy === comment.id} onClick={() => void deleteComment(comment)}><Trash2 size={13} /> {commentDeleteBusy === comment.id ? "Suppression…" : "Supprimer"}</button>}
           </div>)}
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input value={commentDrafts[post.id] || ""} onChange={e => setCommentDrafts(current => ({ ...current, [post.id]: e.target.value.slice(0,1000) }))} placeholder="Écrire un commentaire…" aria-label="Écrire un commentaire" style={{ flex: 1, minWidth: 0, border: "1px solid #dbe3ed", borderRadius: 20, padding: "10px 13px", font: "inherit" }} />
