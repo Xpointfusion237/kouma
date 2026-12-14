@@ -392,47 +392,76 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#accueil" aria-label="KOUMA accueil"><span className="brand-symbol"><Radio size={22} /></span><span>KOUMA</span></a>
-        <div className="topbar-message"><span>LA PAROLE QUI CIRCULE</span><strong>Votre ville. <em>Votre réseau.</em></strong><small>KOUMA rapproche les habitants, les professionnels et les initiatives locales, même lorsque Internet devient indisponible.</small><a href="#modules">Explorer les services <ArrowRight size={14} /></a></div>
+        <a className="brand" href="#accueil" aria-label="KOUMA accueil">
+          <span className="brand-symbol"><Radio size={25} /></span>
+          <span className="brand-wordmark">KOUMA<small>La parole qui circule.</small></span>
+        </a>
         <div className="city-label"><MapPin size={15} /> BOUAKÉ <span>·</span> VOTRE VILLE, VOTRE RÉSEAU</div>
-        <div className="account-actions"><span className="account-email">{session.user.email || session.user.phone || "Compte KOUMA"}</span><button className="signout-button" onClick={handleSignOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={18} /></button></div>
+        <div className="account-actions">
+          <span className="account-email">{session.user.email || session.user.phone || "Compte KOUMA"}</span>
+          <button className="signout-button" onClick={handleSignOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={18} /></button>
+        </div>
         <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
       </header>
       <div className={`layout ${menuOpen ? "menu-open" : ""}`}>
         <aside className="sidebar">
           <p className="side-caption">VOTRE ESPACE</p>
-          <a className="side-link active" href="#accueil"><Activity size={18} /> Vue d’ensemble</a>
-          <a className="side-link" href="#notifications"><Bell size={18} /> Notifications</a>
-          <a className="side-link" href="#modules"><Compass size={18} /> Découvrir KOUMA</a>
-          <a className="side-link" href="#autour-de-vous"><MapPin size={18} /> Autour de vous</a>
-          <a className="side-link" href="#annonces-evenements"><CalendarDays size={18} /> Annonces & événements</a>
-          <a className="side-link" href="#entraide"><HandHeart size={18} /> Entraide</a>
-          <a className="side-link" href="#opportunites"><BriefcaseBusiness size={18} /> Opportunités</a>
-          <a className="side-link" href="#savoirs-pratiques"><BookOpen size={18} /> Savoirs pratiques</a>
-          <a className="side-link" href="#confiance-securite"><ShieldCheck size={18} /> Confiance & sécurité</a>
-          {canManageNeighborhoods && <a className="side-link" href="#gestion-quartiers" title="Accès réservé aux administrateurs"><MapPin size={18} /> Gestion des quartiers</a>}
-          <div className="sidebar-note"><span className="note-dot" /><div><strong>Écosystème en construction</strong><small>Les services seront activés après leurs tests réels.</small></div></div>
+          <a className="side-link active" href="#accueil" onClick={() => setMenuOpen(false)}><Activity size={18} /> Accueil</a>
+          <a className="side-link" href="#autour-de-vous" onClick={() => setMenuOpen(false)}><Compass size={18} /> Explorer</a>
+          <a className="side-link" href="#notifications" onClick={() => setMenuOpen(false)}><MessageCircle size={18} /> Messages</a>
+          <a className="side-link" href="#marche-quartier" onClick={() => setMenuOpen(false)}><ShoppingBag size={18} /> Marché</a>
+          <a className="side-link" href="#annonces-evenements" onClick={() => setMenuOpen(false)}><CalendarDays size={18} /> Événements</a>
+          <a className="side-link" href="#annonces-evenements" onClick={() => setMenuOpen(false)}><Radio size={18} /> Annonces</a>
+          <a className="side-link" href="#entraide" onClick={() => setMenuOpen(false)}><HandHeart size={18} /> Entraide</a>
+          <a className="side-link" href="#mobilite" onClick={() => setMenuOpen(false)}><Compass size={18} /> Mobilité</a>
+          <a className="side-link" href="#modules" onClick={() => setMenuOpen(false)}><Users size={18} /> KOUMA AI <span className="coming-soon">Bientôt</span></a>
+          <a className="side-link" href="#profil" onClick={() => setMenuOpen(false)}><UserRound size={18} /> Profil</a>
+          <div className="sidebar-note"><span className="note-dot" /><div><strong>Mesh communautaire</strong><small>La proximité continue de se développer, même sans Internet.</small></div></div>
+          <div className="sidebar-city"><img src="/assets/splash/splash-background.png" alt="Bouaké" /><strong>Bouaké</strong><small>Notre ville, notre force</small></div>
         </aside>
         <main className="content" id="accueil">
-          <AroundYou neighborhoodId={profile.neighborhood_id || null} />
-          <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} />
-          <NotificationsHub userId={session.user.id} />
-          <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
-          <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
-          <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
-          <KnowledgeHub userId={session.user.id} />
-          <TrustSafetyHub userId={session.user.id} isTrustStaff={isTrustStaff} />
-          <ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
-          <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
-          <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
-          <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
-          <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les annonces et contenus soumis restent soumis aux règles de validation.</p></div><span className="section-count">14 ESPACES</span></section>
+          <section className="home-hero">
+            <div className="home-hero-copy">
+              <span>BOUAKÉ · VOTRE VILLE, VOTRE RÉSEAU</span>
+              <h1>La parole <em>qui circule.</em></h1>
+              <p>Connecter les personnes, les professionnels et les initiatives locales, même lorsque Internet devient indisponible.</p>
+              <a href="#modules" className="hero-cta">Explorer les services <ArrowRight size={16} /></a>
+            </div>
+          </section>
+          <div className="home-columns">
+            <section className="home-main-column" aria-label="Fil communautaire">
+              <div className="home-section-title"><div><span className="eyebrow">VIE LOCALE</span><h2>Votre communauté à Bouaké</h2></div></div>
+              <AroundYou neighborhoodId={profile.neighborhood_id || null} />
+              <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} />
+              <section id="profil" className="profile-summary"><div className="profile-summary-avatar"><UserRound size={22} /></div><div><strong>{profile.display_name || "Mon profil KOUMA"}</strong><small>@{profile.username || "membre"}</small></div><a href="#profil">Profil membre</a></section>
+            </section>
+            <aside className="home-context-column" aria-label="Informations et services">
+              <NotificationsHub userId={session.user.id} />
+              <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
+              <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
+              <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
+              <KnowledgeHub userId={session.user.id} />
+              <TrustSafetyHub userId={session.user.id} isTrustStaff={isTrustStaff} />
+              <ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
+              <div id="marche-quartier"><NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></div>
+              <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />
+              <div id="mobilite"><CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} /></div>
+            </aside>
+          </div>
+          <section className="section-head" id="modules"><div><span className="eyebrow">ÉCOSYSTÈME KOUMA</span><h2>Des solutions utiles au quotidien</h2><p>Les modules actifs sont disponibles en version initiale. Les fonctions en développement sont signalées clairement.</p></div><span className="section-count">14 ESPACES</span></section>
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
           {error && <p className="auth-message error">{error}</p>}
-          <footer className="app-footer"><span>KOUMA · La parole qui circule.</span><span>Un projet XpointFusion · Bouaké, Côte d’Ivoire</span></footer>
+          <footer className="app-footer"><span>KOUMA · La parole qui circule.</span><span>XpointFusion.org · Bouaké, Côte d’Ivoire</span></footer>
         </main>
       </div>
+      <nav className="mobile-nav" aria-label="Navigation principale">
+        <a className="active" href="#accueil"><Activity size={19} /><span>Accueil</span></a>
+        <a href="#autour-de-vous"><Compass size={19} /><span>Explorer</span></a>
+        <a className="mobile-publish" href="#annonces-evenements" aria-label="Publier"><span>+</span></a>
+        <a href="#notifications"><MessageCircle size={19} /><span>Messages</span></a>
+        <a href="#profil"><UserRound size={19} /><span>Profil</span></a>
+      </nav>
     </div>
   );
 }
