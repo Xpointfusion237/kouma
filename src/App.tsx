@@ -460,7 +460,13 @@ export default function App() {
           <section className="module-grid">{modules.map(module => { const Icon = module.icon; return <article id={module.name === "Messages" ? "messages" : undefined} className="module-card" key={module.name}><div className="module-icon"><Icon size={21} /></div><div className="module-body"><h3>{module.name}</h3><p>{module.description}</p></div><span className="module-status">{module.status}</span></article>; })}</section>
           {canManageNeighborhoods && <NeighborhoodAdmin userId={session.user.id} />}
           {error && <p className="auth-message error">{error}</p>}
-          <footer className="app-footer"><span>KOUMA · La parole qui circule.</span><span>XpointFusion.org · Bouaké, Côte d’Ivoire</span></footer>
+          <footer className="app-footer">
+            <div className="footer-brand"><span className="footer-mark"><Radio size={31} /></span><div><strong>KOUMA</strong><small>La parole qui circule.</small></div></div>
+            <div className="footer-column"><strong>Liens utiles</strong><a href="#accueil">Accueil</a><a href="#modules">Nos services</a><a href="#profil">Mon profil</a></div>
+            <div className="footer-column"><strong>Nos partenaires</strong><a href="https://xpointfusion.org" target="_blank" rel="noreferrer">XpointFusion.org</a><a href="https://glovoapp.com" target="_blank" rel="noreferrer">Glovo</a><a href="https://yango.com" target="_blank" rel="noreferrer">Yango</a></div>
+            <div className="footer-column"><strong>KOUMA</strong><span>Bouaké · Côte d’Ivoire</span><span>Connecter les personnes, même sans Internet.</span></div>
+            <div className="footer-bottom"><span>© {new Date().getFullYear()} KOUMA</span><span>Ensemble, faisons de KOUMA un réseau utile à tous.</span></div>
+          </footer>
         </main>
       </div>
       <nav className="mobile-nav" aria-label="Navigation principale">
