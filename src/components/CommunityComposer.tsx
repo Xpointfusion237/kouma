@@ -148,5 +148,29 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
     </div>
     {notice && <p role="status" style={{ color: "#166534", fontSize: 13, marginBottom: 0 }}>{notice}</p>}
     {error && <p role="alert" style={{ color: "#b91c1c", fontSize: 13, marginBottom: 0 }}>{error}</p>}
+  </section>
+  <section aria-label="Publications communautaires" style={{ display: "grid", gap: 12 }}>
+    {loading && <p style={muted}>Chargement des publications…</p>}
+    {!loading && posts.map(post => {
+      const author = post.profiles?.display_name || "Membre KOUMA";
+      const avatar = avatarUrls[post.author_id];
+      return <article key={post.id} style={panel}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ width: 40, height: 40, flex: "0 0 40px", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center", background: "#eaf0f7", color: "#1a4d8f" }}>
+            {avatar ? <img src={avatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserRound size={20} />}
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <strong style={{ display: "block", color: "#172033" }}>{author}</strong>
+            <small style={muted}>@{post.profiles?.username || "membre"} · {post.visibility === "city" ? "Bouaké" : "Mon quartier"} · {new Date(post.created_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</small>
+          </div>
+        </div>
+        {post.body && <p style={{ color: "#263445", lineHeight: 1.6, whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: "13px 0" }}>{post.body}</p>}
+        {mediaUrls[post.id] && (post.media_type === "video"
+          ? <video src={mediaUrls[post.id]} controls playsInline preload="metadata" style={{ display: "block", width: "100%", maxHeight: 460, objectFit: "contain", borderRadius: 10, background: "#0f172a" }} />
+          : <img src={mediaUrls[post.id]} alt="Photo publiée dans la communauté" loading="lazy" style={{ display: "block", width: "100%", maxHeight: 460, objectFit: "contain", borderRadius: 10, background: "#f1f5f9" }} />)}
+      </article>;
+    })}
+    {!loading && posts.length === 0 && <div style={{ ...panel, textAlign: "center", padding: 24 }}><strong>Le fil commence ici.</strong><p style={muted}>Partagez une information, une photo ou une vidéo avec votre communauté de Bouaké.</p></div>}
+    <div style={{ display: "flex", justifyContent: "center" }}><button type="button" style={secondary} onClick={() => void load()} disabled={loading}><RefreshCw size={15} /> Actualiser le fil</button></div>
   </section>;
 }
