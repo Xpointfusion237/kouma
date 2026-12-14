@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import {
   Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Compass,
   HandHeart, MapPin, Menu, MessageCircle, Radio, ShieldCheck, CalendarDays,
-  ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, Phone, UserRound, Save, AtSign
+  ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, Phone, UserRound, Save, AtSign, Search
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import NeighborhoodAdmin from "./components/NeighborhoodAdmin";
@@ -392,19 +392,26 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#accueil" aria-label="KOUMA accueil">
-          <span className="brand-symbol"><Radio size={25} /></span>
-          <span className="brand-wordmark">KOUMA<small>La parole qui circule.</small></span>
-        </a>
-        <div className="city-label"><MapPin size={15} /> BOUAKÉ <span>·</span> VOTRE VILLE, VOTRE RÉSEAU</div>
-        <div className="account-actions">
+        <div className="topbar-search" role="search">
+          <Search size={18} />
+          <input type="search" aria-label="Rechercher sur KOUMA" placeholder="Rechercher sur KOUMA…" />
+          <Search size={18} className="topbar-search-submit" />
+        </div>
+        <div className="topbar-actions">
+          <a className="topbar-icon" href="#notifications" aria-label="Notifications"><Bell size={19} /></a>
+          <a className="topbar-avatar" href="#profil" aria-label="Mon profil"><UserRound size={20} /></a>
           <span className="account-email">{session.user.email || session.user.phone || "Compte KOUMA"}</span>
           <button className="signout-button" onClick={handleSignOut} aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={18} /></button>
+          <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
         </div>
-        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
       </header>
       <div className={`layout ${menuOpen ? "menu-open" : ""}`}>
         <aside className="sidebar">
+          <a className="sidebar-brand" href="#accueil" aria-label="KOUMA accueil">
+            <span className="sidebar-brand-mark"><Radio size={30} /></span>
+            <span><strong>KOUMA</strong><small>La parole qui circule.</small></span>
+          </a>
+          <div className="sidebar-city-label"><MapPin size={13} /> BOUAKÉ · VOTRE VILLE, VOTRE RÉSEAU</div>
           <p className="side-caption">VOTRE ESPACE</p>
           <a className="side-link active" href="#accueil" onClick={() => setMenuOpen(false)}><Activity size={18} /> Accueil</a>
           <a className="side-link" href="#autour-de-vous" onClick={() => setMenuOpen(false)}><Compass size={18} /> Explorer</a>
@@ -431,13 +438,13 @@ export default function App() {
           <div className="home-columns">
             <section className="home-main-column" aria-label="Fil communautaire">
               <div className="home-section-title"><div><span className="eyebrow">VIE LOCALE</span><h2>Votre communauté à Bouaké</h2></div></div>
-              <div id="autour-de-vous"><AroundYou neighborhoodId={profile.neighborhood_id || null} /></div>
               <div id="annonces-evenements"><CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} /></div>
               <section id="profil" className="profile-summary"><div className="profile-summary-avatar"><UserRound size={22} /></div><div><strong>{profile.display_name || "Mon profil KOUMA"}</strong><small>@{profile.username || "membre"}</small></div><a href="#profil">Profil membre</a></section>
             </section>
-            <aside className="home-context-column" aria-label="Informations et services">
-              <div id="notifications"><NotificationsHub userId={session.user.id} /></div>
+            <aside className="home-context-column" aria-label="Carte et services communautaires">
+              <div id="autour-de-vous"><AroundYou neighborhoodId={profile.neighborhood_id || null} /></div>
               <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
+              <div id="notifications"><NotificationsHub userId={session.user.id} /></div>
               <div id="entraide"><SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} /></div>
               <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />
               <KnowledgeHub userId={session.user.id} />
