@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Search, Users, UserPlus, UserCheck, MapPin, UserRound } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Search, Users, UserPlus, UserCheck, MapPin, UserRound, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Member = { id:string; username:string|null; display_name:string; bio:string; city:string; avatar_path:string|null; is_verified:boolean; };
@@ -28,11 +28,13 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [avatarUrls,setAvatarUrls]=useState<Record<string,string>>({});
+ const modalCloseRef=useRef<HTMLButtonElement>(null);
 
  useEffect(()=>{
   if(!selected)return;
   const previousOverflow=document.body.style.overflow;
   document.body.style.overflow="hidden";
+  modalCloseRef.current?.focus();
   const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setSelected(null);};
   document.addEventListener("keydown",onKeyDown);
   return ()=>{
@@ -138,14 +140,16 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
    </article>)}
    {!filtered.length&&<p style={muted}>{members.length?"Aucun membre ne correspond à cette recherche.":"Aucun autre profil public n'est disponible pour le moment."}</p>}
   </div>}
-  {selected&&<div className="kouma-member-modal-backdrop" role="dialog" aria-modal="true" aria-label={"Profil de "+selected.display_name} onClick={e=>{if(e.target===e.currentTarget)setSelected(null);}}>
-   <section className="kouma-member-modal">
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><h2 style={{margin:0,color:"#172033"}}>{selected.display_name}</h2><button type="button" style={{...button,background:"#64748b"}} onClick={()=>setSelected(null)}>Fermer</button></div>
-    <p style={muted}>@{selected.username||"membre"} · {selected.city||"Bouaké"}</p><p>{selected.bio||"Aucune présentation renseignée."}</p>
-    <div style={{display:"flex",gap:18,flexWrap:"wrap",padding:"10px 0",borderTop:"1px solid #edf1f5"}}><span><strong>{selectedPosts.length}</strong> publications récentes</span><span><strong>{selectedFollowers}</strong> abonnés</span><span><strong>{selectedFollowing}</strong> abonnements</span></div>
-    <button type="button" style={button} disabled={busy} onClick={()=>void toggleFollow(selected)}>{selectedFollowed?"Ne plus suivre":"Suivre ce membre"}</button>
-    <h3 style={{fontSize:16,marginBottom:8}}>Publications</h3>
-    {selectedPosts.length?selectedPosts.map(p=><article key={p.id} style={{padding:"10px 0",borderTop:"1px solid #edf1f5"}}><p style={{whiteSpace:"pre-wrap",margin:"0 0 5px"}}>{p.body}</p>{selectedMediaUrls[p.id]&&<>{p.media_type==="video"?<video src={selectedMediaUrls[p.id]} controls playsInline style={{width:"100%",maxHeight:280,borderRadius:10,background:"#111"}}/>:<img src={selectedMediaUrls[p.id]} alt="Média de la publication" loading="lazy" style={{width:"100%",maxHeight:280,objectFit:"contain",borderRadius:10,background:"#f1f5f9"}}/>}</>}<small style={muted}>{new Date(p.created_at).toLocaleString("fr-FR")}</small></article>):<p style={muted}>Aucune publication publique pour le moment.</p>}
+  {selected&&<div className="kouma-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}>
+   <section className="kouma-modal" role="dialog" aria-modal="true" aria-labelledby="member-modal-title">
+    <div className="kouma-modal-header"><div><span>COMMUNAUTÉ KOUMA</span><h2 id="member-modal-title">{selected.display_name}</h2></div><button ref={modalCloseRef} type="button" className="kouma-modal-close" onClick={()=>setSelected(null)} aria-label="Fermer la fenêtre"><X size={19}/></button></div>
+    <div style={{padding:"16px 22px 22px"}}>
+     <p style={muted}>@{selected.username||"membre"} · {selected.city||"Bouaké"}</p><p>{selected.bio||"Aucune présentation renseignée."}</p>
+     <div style={{display:"flex",gap:18,flexWrap:"wrap",padding:"10px 0",borderTop:"1px solid #edf1f5"}}><span><strong>{selectedPosts.length}</strong> publications récentes</span><span><strong>{selectedFollowers}</strong> abonnés</span><span><strong>{selectedFollowing}</strong> abonnements</span></div>
+     <button type="button" style={button} disabled={busy} onClick={()=>void toggleFollow(selected)}>{selectedFollowed?"Ne plus suivre":"Suivre ce membre"}</button>
+     <h3 style={{fontSize:16,marginBottom:8}}>Publications</h3>
+     {selectedPosts.length?selectedPosts.map(p=><article key={p.id} style={{padding:"10px 0",borderTop:"1px solid #edf1f5"}}><p style={{whiteSpace:"pre-wrap",margin:"0 0 5px"}}>{p.body}</p>{selectedMediaUrls[p.id]&&<>{p.media_type==="video"?<video src={selectedMediaUrls[p.id]} controls playsInline style={{width:"100%",maxHeight:280,borderRadius:10,background:"#111"}}/>:<img src={selectedMediaUrls[p.id]} alt="Média de la publication" loading="lazy" style={{width:"100%",maxHeight:280,objectFit:"contain",borderRadius:10,background:"#f1f5f9"}}/>}</>}<small style={muted}>{new Date(p.created_at).toLocaleString("fr-FR")}</small></article>):<p style={muted}>Aucune publication publique pour le moment.</p>}
+    </div>
    </section>
   </div>}
  </section>;
