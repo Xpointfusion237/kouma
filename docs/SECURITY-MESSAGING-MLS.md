@@ -55,7 +55,7 @@ La présence de ces tables et de politiques RLS ne prouve pas que le protocole M
 2. Exposer une API étroite au navigateur via wasm-bindgen et à Android via une interface native. **Binding WASM initial limité à la création de KeyPackages ; API Android initiale de groupes/messages ajoutée dans le code, validation CI en attente.**
 3. Implémenter l'enregistrement d'appareil, la création/reprise de groupe, l'ajout d'un membre, l'envoi et la réception MLS. **API Rust/JNI/Kotlin initiale ajoutée ; test Rust via cette API et test instrumenté Android à deux identités ajoutés, validation CI en attente. L'enregistrement d'appareil et le raccordement Supabase restent à faire.**
 4. Persister l'état MLS localement de manière chiffrée et résistante aux interruptions. **Fournisseur Android SQLite + codec AEAD raccordés dans le code ; tests CI et appareil réel encore à valider. Le moteur WebAssembly reste en mémoire.**
-5. Raccorder les enveloppes chiffrées aux tables Supabase sans jamais y envoyer le texte clair. **À faire.**
+5. Raccorder les enveloppes chiffrées aux tables Supabase sans jamais y envoyer le texte clair. **Schéma Supabase déjà présent et vérifié : appareils, KeyPackages publics, conversations, membres, enveloppes chiffrées, accusés de réception, réactions et file de synchronisation. Les fonctions de création de conversation, de consommation atomique des KeyPackages et de révocation d'appareil existent avec RLS. Le raccordement applicatif de bout en bout reste à faire.**
 6. Ajouter tests de vecteurs, multi-appareils, retrait de membre, restauration, redémarrage et tests sur Android réel. **À faire.**
 7. Seulement après validation, activer l'interface de messagerie et les notifications associées.
 
@@ -78,4 +78,7 @@ La présence de ces tables et de politiques RLS ne prouve pas que le protocole M
 - CI GitHub : compilation web/TypeScript, tests Rust et compilation WebAssembly réussis.
 - Le moteur Android utilise `MlsEngine::new_android` et `AndroidMlsProvider`; le moteur mémoire `MlsEngine::new` reste réservé au WebAssembly et aux tests.
 - Les tests Android instrumentés vérifient la restauration de la clé de signature et du groupe, puis un échange chiffré entre deux identités Android après redémarrage ; leur exécution reste à valider.
+- Schéma Supabase de messagerie déjà déployé : `messaging_devices`, `messaging_key_packages`, `conversations`, `conversation_members`, `messages`, `message_receipts`, `message_reactions` et `sync_operations`; RLS activé sur ces tables.
+- Fonctions SQL vérifiées : création de conversation, consommation atomique d'un KeyPackage public, révocation d'appareil, création des accusés de réception et notification de nouveau message chiffré.
+- Les politiques d'insertion des messages doivent encore imposer un appareil expéditeur actif et l'intégration doit lier explicitement les changements de membres aux Commit/Welcome MLS. Le schéma présent ne suffit donc pas à garantir à lui seul la cohérence du groupe cryptographique.
 - Aucune intégration Supabase MLS de bout en bout, aucun échange de groupe Android complet et aucune messagerie E2EE de production ne sont encore validés.
