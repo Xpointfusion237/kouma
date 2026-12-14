@@ -6,7 +6,7 @@ import { startNativeMeshDiscovery, stopNativeMeshDiscovery, getNativeMeshDiscove
 
 type Neighborhood = { id: string; name: string };
 type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member" | "announcement" | "event"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
-type Props = { neighborhoodId: string | null };
+type Props = { neighborhoodId: string | null; compact?: boolean };
 
 const kinds = [
   { id: "all", label: "Tout", icon: Compass },
@@ -35,7 +35,7 @@ function distanceKm(a: { lat: number; lon: number }, b: { latitude?: number | nu
   return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
 }
 
-export default function AroundYou({ neighborhoodId }: Props) {
+export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   const [places, setPlaces] = useState<Place[]>([]);
   const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
   const [filter, setFilter] = useState<(typeof kinds)[number]["id"]>("all");
@@ -205,6 +205,29 @@ export default function AroundYou({ neighborhoodId }: Props) {
   const routeLink = (place: Place) => gps && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
     ? `https://www.openstreetmap.org/directions?engine=${routeMode === "car" ? "fossgis_osrm_car" : routeMode === "bike" ? "fossgis_osrm_bike" : "fossgis_osrm_foot"}&route=${encodeURIComponent(`${gps.lat},${gps.lon};${place.latitude},${place.longitude}`)}`
     : null;
+
+  if (compact) {
+    const count = (kind: string) => places.filter(place => place.kind === kind).length;
+    return (
+      <section className="around-compact" aria-label="Autour de vous">
+        <div className="around-compact-heading">
+          <h2><MapPin size={18} /> Autour de vous</h2>
+          <a href="#autour-de-vous">Voir carte <ExternalLink size={12} /></a>
+        </div>
+        <a className="around-compact-map" href={mapLink} target="_blank" rel="noreferrer" aria-label="Ouvrir la carte de Bouaké">
+          <iframe title="Carte OpenStreetMap de Bouaké" src={mapUrl} loading="lazy" />
+          <span>Bouaké</span>
+        </a>
+        <div className="around-compact-stats">
+          <span><i className="stat-blue" />Commerces <b>{count("shop")}</b></span>
+          <span><i className="stat-green" />Services <b>{count("service")}</b></span>
+          <span><i className="stat-red" />Événements <b>{count("event")}</b></span>
+          <span><i className="stat-orange" />Annonces <b>{count("announcement")}</b></span>
+          <span><i className="stat-blue" />Mesh <b>{meshPeers.length}</b></span>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section id="autour-de-vous" style={{ ...panel, margin: "22px 0", scrollMarginTop: 90 }}>
