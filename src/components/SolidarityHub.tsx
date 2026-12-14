@@ -68,6 +68,21 @@ export default function SolidarityHub({ userId, neighborhoodId }: Props) {
 
   useEffect(() => { void loadData(); }, [loadData]);
 
+  // Les nouvelles demandes et réponses remontent sans rechargement manuel.
+  useEffect(() => {
+    if (!supabase) return;
+    const channel = supabase
+      .channel(`solidarity-live:${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "solidarity_posts" }, () => {
+        void loadData();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "solidarity_responses" }, () => {
+        void loadData();
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [userId, loadData]);
+
   const visiblePosts = useMemo(
     () => posts.filter(post => filter === "all" || post.post_type === filter),
     [posts, filter]
@@ -220,7 +235,9 @@ export default function SolidarityHub({ userId, neighborhoodId }: Props) {
         {loading ? <p style={muted}>Chargement des publications…</p> : visiblePosts.length === 0 ? <p style={muted}>Aucune publication disponible pour le moment. Les publications apparaîtront ici lorsqu'un membre en créera une.</p> : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))", gap: 12, marginTop: 14 }}>
             {visiblePosts.map(post => {
-              const alreadyResponded = myResponses.some(item => item.post_id === post.id && item.status !== "withdrawn");
+              // La contrainte SQL autorise une seule réponse par membre et par publication,
+              // même après retrait : ne pas afficher un bouton qui échouerait en base.
+              const alreadyResponded = myResponses.some(item => item.post_id === post.id);
               const canRespond = post.author_id !== userId && post.status === "open" && post.visibility !== "private" && !alreadyResponded;
               return <article key={post.id} style={{ border: "1px solid #e5eaf0", borderRadius: 11, padding: 14, display: "grid", alignContent: "start", gap: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -231,7 +248,7 @@ export default function SolidarityHub({ userId, neighborhoodId }: Props) {
                 <p style={{ margin: 0, color: "#475467", fontSize: 12, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{post.description}</p>
                 <small style={muted}>{categoryLabel(post.category)} · {post.city} · {post.visibility === "neighborhood" ? "Quartier" : "Ville"}{post.needed_by ? " · Avant le " + new Date(post.needed_by + "T00:00:00").toLocaleDateString("fr-FR") : ""}</small>
                 {canRespond && <button type="button" onClick={() => { setTarget(post); setResponseMessage(""); setResponseType("offer_help"); }} style={primary}><Send size={14} /> Répondre</button>}
-                {myResponses.find(item => item.post_id === post.id) && <small style={muted}>Votre réponse : {myResponses.find(item => item.post_id === post.id)?.status === "withdrawn" ? "retirée" : "envoyée"}</small>}
+                {myResponses.find(item => item.post_id === post.id) && <small style={muted}>Votre réponse : {myResponses.find(item => item.post_id === post.id)?.status === "withdrawn" ? "retirée (réponse unique déjà utilisée)" : "envoyée"}</small>}
               </article>;
             })}
           </div>
