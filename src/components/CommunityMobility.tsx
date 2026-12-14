@@ -60,7 +60,23 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
     setReports(r.data || []); setFeedbacks(f.data || []); setLoading(false);
   }, [userId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const client = supabase;
+    if (!client) return;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void load(); }, 350);
+    };
+    const channel = client.channel(`community-mobility-live:${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "mobility_reports" }, scheduleRefresh)
+      .subscribe();
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void client.removeChannel(channel);
+    };
+  }, [load, userId]);
 
   const visible = useMemo(() => reports.filter(r => {
     const active = new Date(r.expires_at).getTime() > Date.now();
