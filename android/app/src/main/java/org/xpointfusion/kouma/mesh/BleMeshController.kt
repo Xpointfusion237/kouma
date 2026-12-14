@@ -5,7 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.webkit.WebView
-import androidx.webkit.WebMessageReplyProxy
+import androidx.webkit.JavaScriptReplyProxy
 import org.json.JSONObject
 
 /**
@@ -17,10 +17,10 @@ class BleMeshController(
     private val webView: WebView
 ) {
     private var discovery: BleMeshDiscovery? = null
-    private var pendingReply: WebMessageReplyProxy? = null
+    private var pendingReply: JavaScriptReplyProxy? = null
     private var pendingRequestId: String = ""
 
-    fun start(reply: WebMessageReplyProxy, requestId: String) {
+    fun start(reply: JavaScriptReplyProxy, requestId: String) {
         if (discovery?.isRunning() == true) {
             respond(reply, requestId, true, JSONObject().put("state", "running"))
             return
@@ -38,13 +38,13 @@ class BleMeshController(
         startAfterPermission(reply, requestId)
     }
 
-    fun stop(reply: WebMessageReplyProxy, requestId: String) {
+    fun stop(reply: JavaScriptReplyProxy, requestId: String) {
         discovery?.stop()
         discovery = null
         respond(reply, requestId, true, JSONObject().put("state", "stopped"))
     }
 
-    fun status(reply: WebMessageReplyProxy, requestId: String) {
+    fun status(reply: JavaScriptReplyProxy, requestId: String) {
         respond(
             reply,
             requestId,
@@ -73,7 +73,7 @@ class BleMeshController(
         pendingRequestId = ""
     }
 
-    private fun startAfterPermission(reply: WebMessageReplyProxy, requestId: String) {
+    private fun startAfterPermission(reply: JavaScriptReplyProxy, requestId: String) {
         val instance = object : BleMeshDiscovery.Listener {
             override fun onPeerDiscovered(sessionNonce: ByteArray, rssi: Int) {
                 val nonceHex = sessionNonce.joinToString("") { "%02x".format(it) }
@@ -109,7 +109,7 @@ class BleMeshController(
     }
 
     private fun respond(
-        reply: WebMessageReplyProxy,
+        reply: JavaScriptReplyProxy,
         requestId: String,
         ok: Boolean,
         result: JSONObject? = null,
