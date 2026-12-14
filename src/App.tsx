@@ -27,10 +27,22 @@ import MemberDirectory from "./components/MemberDirectory";
 
 type AuthMode = "login" | "signup" | "reset";
 
+// Liste blanche des espaces : un ancien lien ou un hash invalide revient à l'accueil.
+const KOUMA_VIEWS = new Set([
+  "accueil", "explorer", "messages", "notifications", "marche-quartier",
+  "annonces-evenements", "entraide", "opportunites", "services", "alertes",
+  "mobilite", "savoirs", "communaute", "securite", "autour-de-vous", "mesh", "kouma-ai"
+]);
+
+function getSafeView() {
+  const requestedView = window.location.hash.replace(/^#/, "");
+  return KOUMA_VIEWS.has(requestedView) ? requestedView : "accueil";
+}
+
 export default function App() {
   const [showIntro, setShowIntro] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeView, setActiveView] = useState(() => window.location.hash.replace("#", "") || "accueil");
+  const [activeView, setActiveView] = useState(getSafeView);
   const [openDropdown, setOpenDropdown] = useState<"notifications" | "profile" | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [notificationPreview, setNotificationPreview] = useState<any[]>([]);
@@ -61,7 +73,7 @@ export default function App() {
   const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   useEffect(() => {
-    const syncView = () => setActiveView(window.location.hash.replace("#", "") || "accueil");
+    const syncView = () => setActiveView(getSafeView());
     window.addEventListener("hashchange", syncView);
     return () => window.removeEventListener("hashchange", syncView);
   }, []);
