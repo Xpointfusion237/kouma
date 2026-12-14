@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Cpu, Shirt, CarFront, Flame, ExternalLink } from "lucide-react";
+import { Cpu, Shirt, CarFront, Flame, ExternalLink, Pause, Play } from "lucide-react";
 
 type TrendCategory = "Technologie" | "Mode" | "Automobile";
 type Trend = {
@@ -33,6 +33,7 @@ const categories: { name: TrendCategory; icon: typeof Cpu }[] = [
 
 export default function TrendingNow() {
   const [category, setCategory] = useState<TrendCategory>("Technologie");
+  const [paused, setPaused] = useState(false);
   const visible = trends.filter(item => item.category === category);
   const Icon = categories.find(item => item.name === category)?.icon || Cpu;
 
@@ -45,14 +46,20 @@ export default function TrendingNow() {
         </div>
         <span className="trending-update">Sources consultées · 14 déc. 2026</span>
       </div>
+      <div className="trending-controls">
       <label className="trending-category-select">
         <span>Explorer une catégorie</span>
         <select value={category} onChange={event => setCategory(event.target.value as TrendCategory)} aria-label="Choisir une catégorie de tendances">
           {categories.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
         </select>
       </label>
+      <button type="button" className="trending-motion-toggle" onClick={() => setPaused(value => !value)} aria-pressed={paused} aria-label={paused ? "Reprendre le défilement des tendances" : "Mettre en pause le défilement des tendances"}>
+        {paused ? <Play size={14} /> : <Pause size={14} />}
+        {paused ? "Reprendre" : "Pause"}
+      </button>
+      </div>
       <div className="trending-viewport">
-        <div className="trending-track" key={category}>
+        <div className={`trending-track${paused ? " is-paused" : ""}`} key={category}>
           {[...visible, ...visible].map((item, index) => (
             <article className="trending-card" key={item.title + index} aria-hidden={index >= visible.length}>
               <img className="trending-card-image" src={item.image} alt={item.imageAlt} loading="lazy" />
