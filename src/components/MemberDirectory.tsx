@@ -29,6 +29,19 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
  const [error,setError]=useState("");
  const [avatarUrls,setAvatarUrls]=useState<Record<string,string>>({});
 
+ useEffect(()=>{
+  if(!selected)return;
+  const previousOverflow=document.body.style.overflow;
+  document.body.style.overflow="hidden";
+  const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape")setSelected(null);};
+  document.addEventListener("keydown",onKeyDown);
+  return ()=>{
+   document.body.style.overflow=previousOverflow;
+   document.removeEventListener("keydown",onKeyDown);
+  };
+ },[selected]);
+
+
  const load=useCallback(async()=>{
   if(!supabase){setLoading(false);return;}
   setLoading(true);setError("");
@@ -125,8 +138,8 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
    </article>)}
    {!filtered.length&&<p style={muted}>{members.length?"Aucun membre ne correspond à cette recherche.":"Aucun autre profil public n'est disponible pour le moment."}</p>}
   </div>}
-  {selected&&<div role="dialog" aria-modal="true" aria-label={"Profil de "+selected.display_name} style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(15,23,42,.55)",display:"grid",placeItems:"center",padding:16}} onClick={e=>{if(e.target===e.currentTarget)setSelected(null);}}>
-   <section style={{...panel,width:"min(560px,100%)",maxHeight:"85vh",overflowY:"auto",boxShadow:"0 15px 45px rgba(0,0,0,.18)"}}>
+  {selected&&<div className="kouma-member-modal-backdrop" role="dialog" aria-modal="true" aria-label={"Profil de "+selected.display_name} onClick={e=>{if(e.target===e.currentTarget)setSelected(null);}}>
+   <section className="kouma-member-modal">
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}><h2 style={{margin:0,color:"#172033"}}>{selected.display_name}</h2><button type="button" style={{...button,background:"#64748b"}} onClick={()=>setSelected(null)}>Fermer</button></div>
     <p style={muted}>@{selected.username||"membre"} · {selected.city||"Bouaké"}</p><p>{selected.bio||"Aucune présentation renseignée."}</p>
     <div style={{display:"flex",gap:18,flexWrap:"wrap",padding:"10px 0",borderTop:"1px solid #edf1f5"}}><span><strong>{selectedPosts.length}</strong> publications récentes</span><span><strong>{selectedFollowers}</strong> abonnés</span><span><strong>{selectedFollowing}</strong> abonnements</span></div>
