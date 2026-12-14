@@ -73,20 +73,22 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
     const client = supabase;
     if (!client || !userId) return;
 
+    // Regroupe les événements simultanés pour éviter plusieurs rechargements du catalogue.
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void loadData(); }, 350);
+    };
+
     const channel = client
       .channel(`market-catalog:${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "market_shops" }, () => {
-        void loadData();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "market_products" }, () => {
-        void loadData();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "market_inquiries" }, () => {
-        void loadData();
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_shops" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_products" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_inquiries" }, scheduleRefresh)
       .subscribe();
 
     return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
       void client.removeChannel(channel);
     };
   }, [loadData, userId]);
