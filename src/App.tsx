@@ -25,7 +25,7 @@ import MemberDirectory from "./components/MemberDirectory";
 
 const modules = [
   { name: "Messages", description: "Échanges privés et conversations de groupe", icon: MessageCircle, status: "En préparation" },
-  { name: "Centre de notifications", description: "Retrouver les informations qui vous concernent", icon: Bell, status: "Version initiale disponible" },
+  { name: "Centre de notifications", description: "Alertes personnelles, suivi en direct et préférences de réception", icon: Bell, status: "Disponible" },
   { name: "Mesh communautaire", description: "Relais de proximité et synchronisation hors connexion", icon: Radio, status: "Développement natif requis" },
   { name: "Services de proximité", description: "Trouver un professionnel ou proposer son savoir-faire", icon: Wrench, status: "Version initiale disponible" },
   { name: "Entraide", description: "Demandes et propositions d'aide non monétaire", icon: HandHeart, status: "Version initiale disponible" },
