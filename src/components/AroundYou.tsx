@@ -32,7 +32,8 @@ export default function AroundYou({ neighborhoodId }: Props) {
   const [meshState, setMeshState] = useState<"starting" | "running" | "stopped">("stopped");
   const [meshPeers, setMeshPeers] = useState<NativeMeshPeer[]>([]);
   const [meshMessage, setMeshMessage] = useState("");
-  const [meshBusy, setMeshBusy] = useState(false);\n  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [meshBusy, setMeshBusy] = useState(false);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
