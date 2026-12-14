@@ -113,7 +113,7 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
     } finally { setBusy(false); }
   }
 
-  return <section id="fil-communautaire" style={{ ...panel, margin: "14px 0 18px", padding: 16 }}>
+  return <><section id="fil-communautaire" style={{ ...panel, margin: "14px 0 18px", padding: 16 }}>
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
       <div style={{ width: 44, height: 44, flex: "0 0 44px", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center", background: "#eaf0f7", color: "#1a4d8f" }}>
         {avatarUrl ? <img src={avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserRound size={22} />}
@@ -172,5 +172,5 @@ export default function CommunityComposer({ userId, profile, avatarUrl, neighbor
     })}
     {!loading && posts.length === 0 && <div style={{ ...panel, textAlign: "center", padding: 24 }}><strong>Le fil commence ici.</strong><p style={muted}>Partagez une information, une photo ou une vidéo avec votre communauté de Bouaké.</p></div>}
     <div style={{ display: "flex", justifyContent: "center" }}><button type="button" style={secondary} onClick={() => void load()} disabled={loading}><RefreshCw size={15} /> Actualiser le fil</button></div>
-  </section>;
+  </section></>;
 }
