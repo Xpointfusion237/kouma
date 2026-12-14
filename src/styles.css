@@ -522,6 +522,11 @@ a { color: inherit; text-decoration: none; }
 .trending-viewport { overflow:hidden; width:100%; }
 .trending-track { display:flex; width:max-content; gap:11px; animation:kouma-trends-scroll 34s linear infinite; }
 .trending-viewport:hover .trending-track,.trending-viewport:focus-within .trending-track { animation-play-state:paused; }
+.trending-track.is-paused { animation-play-state:paused; }
+.trending-controls { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.trending-motion-toggle { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:32px; padding:6px 11px; border:1px solid #d7e0eb; border-radius:18px; color:#1a4d8f; background:#fff; font:700 10px "DM Sans",sans-serif; cursor:pointer; }
+.trending-motion-toggle:hover { border-color:#1a4d8f; background:#f3f6fa; }
+.trending-motion-toggle:focus-visible { outline:2px solid #1a4d8f; outline-offset:2px; }
 .trending-card { flex:0 0 230px; min-height:145px; padding:12px; border:1px solid #e5eaf1; border-radius:11px; background:linear-gradient(145deg,#fff,#f7faff); }
 .trending-card-top { display:flex; align-items:center; justify-content:space-between; gap:6px; }
 .trending-card-icon { width:35px; height:35px; display:grid; place-items:center; border-radius:9px; color:#1a4d8f; background:#eaf1f9; }
