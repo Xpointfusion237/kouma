@@ -67,6 +67,27 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
 
   useEffect(() => { void loadData(); }, [loadData]);
 
+  // Le catalogue se met à jour dès qu'une boutique ou un produit change.
+  // Les règles RLS existantes restent appliquées par Supabase Realtime.
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !userId) return;
+
+    const channel = client
+      .channel(`market-catalog:${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_shops" }, () => {
+        void loadData();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "market_products" }, () => {
+        void loadData();
+      })
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [loadData, userId]);
+
   const ownShops = useMemo(() => shops.filter(shop => shop.owner_id === userId), [shops, userId]);
   const verifiedShops = useMemo(() => shops.filter(shop => shop.verification_status === "verified" && shop.shop_status === "active"), [shops]);
   const categoryName = (id: string | null) => categories.find(c => c.id === id)?.name || "Autres produits";
