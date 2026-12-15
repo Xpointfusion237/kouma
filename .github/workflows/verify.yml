@@ -110,7 +110,7 @@ jobs:
           script: |
             adb wait-for-device
             for attempt in $(seq 1 60); do
-              boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')"
+              boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
               package_state="$(adb shell service check package 2>/dev/null || true)"
               if [ "$boot_state" = "1" ] && echo "$package_state" | grep -q "found"; then
                 break
