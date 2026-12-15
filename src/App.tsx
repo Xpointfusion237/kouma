@@ -40,9 +40,9 @@ function getSafeView() {
   return KOUMA_VIEWS.has(requestedView) ? requestedView : "accueil";
 }
 
-function HomeRightRail({ neighborhoodId, onNavigate }: { neighborhoodId: string | null; onNavigate: (view: string) => void }) {
+function HomeRightRail({ userId, neighborhoodId, onNavigate }: { userId: string; neighborhoodId: string | null; onNavigate: (view: string) => void }) {
   const [events, setEvents] = useState<Array<{id:string;title:string;venue:string;starts_at:string}>>([]);
-  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(true);\n  const [eventResponses, setEventResponses] = useState<Record<string, string>>({});\n  const [eventMessage, setEventMessage] = useState("");\n  const [savingEvent, setSavingEvent] = useState<string | null>(null);
   const [meshState, setMeshState] = useState<"starting"|"running"|"stopped">("stopped");
   const [peers, setPeers] = useState<Record<string, number>>({});
   const [meshMessage, setMeshMessage] = useState("");
@@ -51,21 +51,39 @@ function HomeRightRail({ neighborhoodId, onNavigate }: { neighborhoodId: string 
   useEffect(() => {
     let active = true;
     if (!supabase) { setEventsLoading(false); return; }
-    supabase.from("community_events")
-      .select("id,title,venue,starts_at")
-      .eq("city", "Bouaké")
-      .eq("status", "published")
-      .gt("ends_at", new Date().toISOString())
-      .order("starts_at", { ascending: true })
-      .limit(3)
-      .then(({ data, error: loadError }) => {
-        if (!active) return;
-        setEvents(data || []);
-        if (loadError) setMeshMessage("Les événements ne sont pas disponibles pour le moment.");
+    async function loadEvents() {
+      const { data, error: loadError } = await supabase
+        .from("community_events")
+        .select("id,title,venue,starts_at,neighborhood_id,visibility")
+        .eq("city", "Bouaké")
+        .eq("status", "published")
+        .gt("ends_at", new Date().toISOString())
+        .order("starts_at", { ascending: true })
+        .limit(12);
+      if (!active) return;
+      if (loadError) {
+        setEventMessage("Impossible de charger les événements pour le moment.");
         setEventsLoading(false);
-      });
+        return;
+      }
+      const visible = (data || []).filter(event =>
+        event.visibility === "city" || (neighborhoodId && event.neighborhood_id === neighborhoodId)
+      ).slice(0, 3);
+      setEvents(visible);
+      if (visible.length) {
+        const { data: responses } = await supabase
+          .from("community_event_rsvps")
+          .select("event_id,response")
+          .eq("user_id", userId)
+          .in("event_id", visible.map(event => event.id));
+        if (!active) return;
+        setEventResponses(Object.fromEntries((responses || []).map(item => [item.event_id, item.response])));
+      }
+      setEventsLoading(false);
+    }
+    void loadEvents();
     return () => { active = false; };
-  }, [neighborhoodId]);
+  }, [neighborhoodId, userId]);
 
   useEffect(() => {
     if (!nativeAvailable) return;
@@ -76,6 +94,26 @@ function HomeRightRail({ neighborhoodId, onNavigate }: { neighborhoodId: string 
     });
     return () => { active = false; unsubscribe(); };
   }, [nativeAvailable]);
+
+  async function respondToEvent(eventId: string, response: "going" | "interested") {
+    if (!supabase || savingEvent) return;
+    setSavingEvent(eventId);
+    setEventMessage("");
+    try {
+      const { error: saveError } = await supabase
+        .from("community_event_rsvps")
+        .upsert(
+          { event_id: eventId, user_id: userId, response },
+          { onConflict: "event_id,user_id" }
+        );
+      if (saveError) throw saveError;
+      setEventResponses(current => ({ ...current, [eventId]: response }));
+    } catch {
+      setEventMessage("Votre réponse n’a pas pu être enregistrée. Réessayez.");
+    } finally {
+      setSavingEvent(null);
+    }
+  }
 
   async function toggleMesh() {
     setMeshMessage("");
@@ -99,10 +137,10 @@ function HomeRightRail({ neighborhoodId, onNavigate }: { neighborhoodId: string 
           <div className="rail-event-list">{events.map(event => (
             <article className="rail-event" key={event.id}>
               <time dateTime={event.starts_at}>{new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"short"}).format(new Date(event.starts_at))}</time>
-              <div><strong>{event.title}</strong><span><MapPin size={12}/>{event.venue}</span></div>
+              <div className="rail-event-content"><strong>{event.title}</strong><span><MapPin size={12}/>{event.venue || "Bouaké"}</span><div className="rail-event-actions"><button type="button" disabled={savingEvent === event.id} className={eventResponses[event.id] === "going" ? "is-selected" : ""} onClick={() => void respondToEvent(event.id, "going")}>{eventResponses[event.id] === "going" ? "Je participe ✓" : "Participer"}</button><button type="button" disabled={savingEvent === event.id} className={eventResponses[event.id] === "interested" ? "is-selected" : ""} onClick={() => void respondToEvent(event.id, "interested")}>{eventResponses[event.id] === "interested" ? "Intéressé ✓" : "Intéressé"}</button></div></div>
             </article>
           ))}</div>
-        ) : <p className="rail-empty">Aucun événement publié à venir pour le moment.</p>}
+        ) : <p className="rail-empty">Aucun événement publié à venir pour le moment.</p>}\n        {eventMessage && <p className="rail-message" role="status">{eventMessage}</p>}
         <button className="rail-link" type="button" onClick={() => onNavigate("annonces-evenements")}>Tous les événements <ArrowRight size={14}/></button>
       </section>
 
@@ -657,7 +695,7 @@ export default function App() {
               <aside className="home-context-column" aria-label="À découvrir">
                 <AroundYou neighborhoodId={profile.neighborhood_id || null} compact />
                 <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
-                <HomeRightRail neighborhoodId={profile.neighborhood_id || null} onNavigate={navigateToView} />
+                <HomeRightRail userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} onNavigate={navigateToView} />
               </aside>
             </div>
           </>}
