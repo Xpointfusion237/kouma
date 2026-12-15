@@ -153,6 +153,11 @@ class MainActivity : Activity() {
                     ?: replyProxy.postMessage(JSONObject().put("id", requestId).put("ok", false).put("error", "Service Mesh indisponible.").toString())
                 "mlsOpen" -> {
                     val accessToken = request.optString("accessToken")
+                    if (accessToken.length !in 40..MAX_ACCESS_TOKEN_LENGTH || !accessToken.startsWith("eyJ")) {
+                        replyProxy.postMessage(JSONObject().put("id", requestId).put("ok", false)
+                            .put("error", "Jeton de session invalide.").toString())
+                        return@addWebMessageListener
+                    }
                     Thread {
                         val response = runCatching {
                             val userId = verifySupabaseSession(accessToken)
