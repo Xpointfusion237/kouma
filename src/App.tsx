@@ -22,6 +22,7 @@ import NotificationsHub from "./components/NotificationsHub";
 import TrendingNow from "./components/TrendingNow";
 import CommunityComposer from "./components/CommunityComposer";
 import MemberDirectory from "./components/MemberDirectory";
+import { getNativeMeshDiscoveryState, onNativeMeshPeer, startNativeMeshDiscovery, stopNativeMeshDiscovery } from "./lib/nativeMesh";
 
 
 
@@ -37,6 +38,91 @@ const KOUMA_VIEWS = new Set([
 function getSafeView() {
   const requestedView = window.location.hash.replace(/^#/, "");
   return KOUMA_VIEWS.has(requestedView) ? requestedView : "accueil";
+}
+
+function HomeRightRail({ neighborhoodId, onNavigate }: { neighborhoodId: string | null; onNavigate: (view: string) => void }) {
+  const [events, setEvents] = useState<Array<{id:string;title:string;venue:string;starts_at:string}>>([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [meshState, setMeshState] = useState<"starting"|"running"|"stopped">("stopped");
+  const [peers, setPeers] = useState<Record<string, number>>({});
+  const [meshMessage, setMeshMessage] = useState("");
+  const nativeAvailable = typeof window !== "undefined" && Boolean(window.koumaNative);
+
+  useEffect(() => {
+    let active = true;
+    if (!supabase) { setEventsLoading(false); return; }
+    supabase.from("community_events")
+      .select("id,title,venue,starts_at")
+      .eq("city", "Bouaké")
+      .eq("status", "published")
+      .gt("ends_at", new Date().toISOString())
+      .order("starts_at", { ascending: true })
+      .limit(3)
+      .then(({ data, error: loadError }) => {
+        if (!active) return;
+        setEvents(data || []);
+        if (loadError) setMeshMessage("Les événements ne sont pas disponibles pour le moment.");
+        setEventsLoading(false);
+      });
+    return () => { active = false; };
+  }, [neighborhoodId]);
+
+  useEffect(() => {
+    if (!nativeAvailable) return;
+    let active = true;
+    void getNativeMeshDiscoveryState().then(state => { if (active) setMeshState(state); }).catch(() => {});
+    const unsubscribe = onNativeMeshPeer(peer => {
+      if (active) setPeers(current => ({ ...current, [peer.nonce]: peer.rssi }));
+    });
+    return () => { active = false; unsubscribe(); };
+  }, [nativeAvailable]);
+
+  async function toggleMesh() {
+    setMeshMessage("");
+    try {
+      if (meshState === "running") {
+        setMeshState(await stopNativeMeshDiscovery());
+        setPeers({});
+      } else {
+        setMeshState(await startNativeMeshDiscovery());
+      }
+    } catch (error) {
+      setMeshMessage(error instanceof Error ? error.message : "Service Mesh indisponible.");
+    }
+  }
+
+  return (
+    <aside className="home-right-rail" aria-label="Découvrir KOUMA">
+      <section className="rail-panel rail-events">
+        <div className="rail-panel-heading"><div><span className="rail-kicker">VIE LOCALE</span><h2>Événements à venir</h2></div><CalendarDays size={19}/></div>
+        {eventsLoading ? <p className="rail-empty">Chargement des événements…</p> : events.length ? (
+          <div className="rail-event-list">{events.map(event => (
+            <article className="rail-event" key={event.id}>
+              <time dateTime={event.starts_at}>{new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"short"}).format(new Date(event.starts_at))}</time>
+              <div><strong>{event.title}</strong><span><MapPin size={12}/>{event.venue}</span></div>
+            </article>
+          ))}</div>
+        ) : <p className="rail-empty">Aucun événement publié à venir pour le moment.</p>}
+        <button className="rail-link" type="button" onClick={() => onNavigate("annonces-evenements")}>Tous les événements <ArrowRight size={14}/></button>
+      </section>
+
+      <section className="rail-panel rail-mesh">
+        <div className="rail-panel-heading"><div><span className="rail-kicker">PROXIMITÉ SANS INTERNET</span><h2>Réseau Mesh</h2></div><Radio size={19}/></div>
+        <p>Les téléphones proches peuvent se détecter directement par Bluetooth dans l’application Android.</p>
+        <div className="rail-mesh-status"><i className={meshState === "running" ? "is-live" : ""}/><strong>{nativeAvailable ? (meshState === "running" ? "Détection active" : "Détection arrêtée") : "Application Android requise"}</strong><span>{Object.keys(peers).length} appareil(s)</span></div>
+        {nativeAvailable && <button className="rail-action" type="button" onClick={() => void toggleMesh()}>{meshState === "running" ? "Arrêter la détection" : "Activer la détection"}</button>}
+        {meshMessage && <p className="rail-message" role="status">{meshMessage}</p>}
+        <small>La détection Bluetooth ne signifie pas encore que les messages peuvent être relayés hors ligne.</small>
+        <button className="rail-link" type="button" onClick={() => onNavigate("mesh")}>Espace Mesh <ArrowRight size={14}/></button>
+      </section>
+
+      <section className="rail-panel rail-ai">
+        <div className="rail-panel-heading"><div><span className="rail-kicker">ASSISTANCE INTELLIGENTE</span><h2>KOUMA AI</h2></div><Activity size={19}/></div>
+        <p>L’assistant local est en cours de construction. Il ne donnera pas de réponses inventées ni de fausses informations sur les services de Bouaké.</p>
+        <button className="rail-link" type="button" onClick={() => onNavigate("kouma-ai")}>Découvrir KOUMA AI <ArrowRight size={14}/></button>
+      </section>
+    </aside>
+  );
 }
 
 export default function App() {
@@ -571,6 +657,7 @@ export default function App() {
               <aside className="home-context-column" aria-label="À découvrir">
                 <AroundYou neighborhoodId={profile.neighborhood_id || null} compact />
                 <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
+                <HomeRightRail neighborhoodId={profile.neighborhood_id || null} onNavigate={navigateToView} />
               </aside>
             </div>
           </>}
