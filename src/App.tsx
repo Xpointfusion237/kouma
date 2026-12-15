@@ -42,7 +42,10 @@ function getSafeView() {
 
 function HomeRightRail({ userId, neighborhoodId, onNavigate }: { userId: string; neighborhoodId: string | null; onNavigate: (view: string) => void }) {
   const [events, setEvents] = useState<Array<{id:string;title:string;venue:string;starts_at:string}>>([]);
-  const [eventsLoading, setEventsLoading] = useState(true);\n  const [eventResponses, setEventResponses] = useState<Record<string, string>>({});\n  const [eventMessage, setEventMessage] = useState("");\n  const [savingEvent, setSavingEvent] = useState<string | null>(null);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventResponses, setEventResponses] = useState<Record<string, string>>({});
+  const [eventMessage, setEventMessage] = useState("");
+  const [savingEvent, setSavingEvent] = useState<string | null>(null);
   const [meshState, setMeshState] = useState<"starting"|"running"|"stopped">("stopped");
   const [peers, setPeers] = useState<Record<string, number>>({});
   const [meshMessage, setMeshMessage] = useState("");
