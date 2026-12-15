@@ -46,7 +46,7 @@ export function closeNativeMls(): Promise<{ closed: boolean }> {
   return command("mlsClose");
 }
 
-/** Publier ce KeyPackage public dans Supabase ; ne jamais publier une clé privée. */
+/** Retourne le KeyPackage public ; l'enregistrement Supabase attend l'identité et l'appareil vérifiés. */
 export async function createNativeMlsKeyPackage(): Promise<{
   keyPackage: Uint8Array;
   signingPublicKey: Uint8Array;
