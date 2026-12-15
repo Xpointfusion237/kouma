@@ -56,7 +56,7 @@ function HomeRightRail({ userId, neighborhoodId, onNavigate }: { userId: string;
     const client = supabase;
     if (!client) { setEventsLoading(false); return; }
     async function loadEvents() {
-      const { data, error: loadError } = await client
+      const { data, error: loadError } = await client!
         .from("community_events")
         .select("id,title,venue,starts_at,neighborhood_id,visibility")
         .eq("city", "Bouaké")
@@ -75,7 +75,7 @@ function HomeRightRail({ userId, neighborhoodId, onNavigate }: { userId: string;
       ).slice(0, 3);
       setEvents(visible);
       if (visible.length) {
-        const { data: responses } = await client
+        const { data: responses } = await client!
           .from("community_event_rsvps")
           .select("event_id,response")
           .eq("user_id", userId)
@@ -105,7 +105,7 @@ function HomeRightRail({ userId, neighborhoodId, onNavigate }: { userId: string;
     setSavingEvent(eventId);
     setEventMessage("");
     try {
-      const { error: saveError } = await client
+      const { error: saveError } = await client!
         .from("community_event_rsvps")
         .upsert(
           { event_id: eventId, user_id: userId, response },
