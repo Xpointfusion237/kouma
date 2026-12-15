@@ -9,6 +9,7 @@ import android.net.Uri
 import android.util.Base64
 import android.os.Bundle
 import android.view.ViewGroup
+import java.io.File
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -162,7 +163,10 @@ class MainActivity : Activity() {
                                     mlsSessionUserId = null
                                 }
                                 if (mlsSession == null) {
-                                    mlsSession = MlsSession.create(userId, noBackupFilesDir)
+                                    val userDirectory = File(noBackupFilesDir, "kouma-mls/$userId").apply {
+                                        if (!exists() && !mkdirs()) throw IllegalStateException("Impossible de créer le stockage MLS privé.")
+                                    }
+                                    mlsSession = MlsSession.create(userId, userDirectory)
                                     mlsSessionUserId = userId
                                 }
                                 mlsSession!!.ciphersuiteName
