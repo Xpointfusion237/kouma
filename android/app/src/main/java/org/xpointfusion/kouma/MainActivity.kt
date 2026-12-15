@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.util.Base64
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
@@ -34,6 +35,8 @@ class MainActivity : Activity() {
     private var pendingMediaResources: Array<String> = emptyArray()
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
     private var bleMeshController: BleMeshController? = null
+    private var mlsSession: MlsSession? = null
+    private var mlsSessionUserId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -147,6 +150,68 @@ class MainActivity : Activity() {
                     ?: replyProxy.postMessage(JSONObject().put("id", requestId).put("ok", false).put("error", "Service Mesh indisponible.").toString())
                 "meshStatus" -> bleMeshController?.status(replyProxy, requestId)
                     ?: replyProxy.postMessage(JSONObject().put("id", requestId).put("ok", false).put("error", "Service Mesh indisponible.").toString())
+                "mlsOpen" -> {
+                    val accessToken = request.optString("accessToken")
+                    Thread {
+                        val response = runCatching {
+                            val userId = verifySupabaseSession(accessToken)
+                            val suite = synchronized(this) {
+                                if (mlsSessionUserId != userId) {
+                                    mlsSession?.close()
+                                    mlsSession = null
+                                    mlsSessionUserId = null
+                                }
+                                if (mlsSession == null) {
+                                    mlsSession = MlsSession.create(userId, noBackupFilesDir)
+                                    mlsSessionUserId = userId
+                                }
+                                mlsSession!!.ciphersuiteName
+                            }
+                            JSONObject().put("id", requestId).put("ok", true)
+                                .put("result", JSONObject().put("authenticated", true)
+                                    .put("userId", userId).put("ciphersuite", suite))
+                        }.getOrElse {
+                            JSONObject().put("id", requestId).put("ok", false)
+                                .put("error", "Ouverture de la session MLS impossible.")
+                        }
+                        replyProxy.postMessage(response.toString())
+                    }.start()
+                }
+                "mlsClose" -> {
+                    synchronized(this) {
+                        mlsSession?.close()
+                        mlsSession = null
+                        mlsSessionUserId = null
+                    }
+                    replyProxy.postMessage(JSONObject().put("id", requestId).put("ok", true)
+                        .put("result", JSONObject().put("closed", true)).toString())
+                }
+                "mlsKeyPackage" -> runMlsCommand(replyProxy, requestId) { session ->
+                    JSONObject().put("keyPackage", encodeMlsBytes(session.createPublicKeyPackage()))
+                        .put("signingPublicKey", encodeMlsBytes(session.signerPublicKey()))
+                        .put("ciphersuite", session.ciphersuiteName)
+                }
+                "mlsCreateGroup" -> runMlsCommand(replyProxy, requestId) { session ->
+                    JSONObject().put("groupId", encodeMlsBytes(session.createGroup()))
+                }
+                "mlsLoadGroup" -> runMlsCommand(replyProxy, requestId) { session ->
+                    session.loadGroup(decodeMlsBytes(request.optString("groupId")))
+                    JSONObject().put("loaded", true)
+                }
+                "mlsJoinGroup" -> runMlsCommand(replyProxy, requestId) { session ->
+                    JSONObject().put("groupId", encodeMlsBytes(session.joinGroup(decodeMlsBytes(request.optString("welcome")))))
+                }
+                "mlsAddMember" -> runMlsCommand(replyProxy, requestId) { session ->
+                    JSONObject().put("invitation", encodeMlsBytes(session.addMember(decodeMlsBytes(request.optString("keyPackage")))))
+                }
+                "mlsEncrypt" -> runMlsCommand(replyProxy, requestId) { session ->
+                    JSONObject().put("ciphertext", encodeMlsBytes(session.encryptMessage(decodeMlsBytes(request.optString("plaintext")))))
+                }
+                "mlsProcess" -> runMlsCommand(replyProxy, requestId) { session ->
+                    val plaintext = session.processMessage(decodeMlsBytes(request.optString("message")))
+                    JSONObject().put("hasPlaintext", plaintext != null)
+                        .put("plaintext", plaintext?.let(::encodeMlsBytes) ?: JSONObject.NULL)
+                }
                 "verifySession" -> {
                     val accessToken = request.optString("accessToken")
                     if (accessToken.length !in 40..MAX_ACCESS_TOKEN_LENGTH ||
@@ -187,6 +252,39 @@ class MainActivity : Activity() {
                     .toString())
             }
         }
+    }
+
+    /** Exécute une opération MLS hors du thread UI et sans exposer le handle JNI. */
+    private fun runMlsCommand(
+        replyProxy: androidx.webkit.WebMessagePortCompat,
+        requestId: String,
+        operation: (MlsSession) -> JSONObject
+    ) {
+        Thread {
+            val response = runCatching {
+                val result = synchronized(this) {
+                    val session = mlsSession ?: throw IllegalStateException("La session MLS n'est pas ouverte.")
+                    operation(session)
+                }
+                JSONObject().put("id", requestId).put("ok", true).put("result", result)
+            }.getOrElse {
+                JSONObject().put("id", requestId).put("ok", false)
+                    .put("error", "Opération MLS refusée ou impossible.")
+            }
+            replyProxy.postMessage(response.toString())
+        }.start()
+    }
+
+    private fun decodeMlsBytes(value: String): ByteArray {
+        require(value.isNotBlank() && value.length <= MAX_MLS_BASE64_LENGTH) { "Données MLS absentes ou trop volumineuses." }
+        return Base64.decode(value, Base64.NO_WRAP).also {
+            require(it.isNotEmpty() && it.size <= MAX_MLS_BINARY_LENGTH) { "Taille des données MLS invalide." }
+        }
+    }
+
+    private fun encodeMlsBytes(value: ByteArray): String {
+        require(value.isNotEmpty() && value.size <= MAX_MLS_BINARY_LENGTH) { "Résultat MLS trop volumineux." }
+        return Base64.encodeToString(value, Base64.NO_WRAP)
     }
 
     /**
@@ -317,6 +415,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         bleMeshController?.destroy()
+        synchronized(this) { mlsSession?.close(); mlsSession = null; mlsSessionUserId = null }
         bleMeshController = null
         clearPendingMediaRequest()
         pendingFileChooser?.onReceiveValue(null)
@@ -339,7 +438,9 @@ class MainActivity : Activity() {
         const val NATIVE_BRIDGE_NAME = "koumaNative"
         const val NATIVE_ORIGIN_RULE = "https://kouma.pages.dev"
         const val BRIDGE_PROTOCOL_VERSION = 1
-        const val MAX_BRIDGE_MESSAGE_LENGTH = 16_384
+        const val MAX_BRIDGE_MESSAGE_LENGTH = 262_144
+        const val MAX_MLS_BASE64_LENGTH = 180_000
+        const val MAX_MLS_BINARY_LENGTH = 128_000
         const val MAX_BRIDGE_ID_LENGTH = 64
         const val MAX_ACCESS_TOKEN_LENGTH = 8_192
         const val MAX_AUTH_RESPONSE_LENGTH = 32_768
