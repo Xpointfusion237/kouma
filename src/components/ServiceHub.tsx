@@ -25,7 +25,7 @@ const mutedStyle = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
 
 type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean };
 
-export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
+export default function ServiceHub({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
   const [categories, setCategories] = useState<Category[]>([]);
   const [allProviders, setAllProviders] = useState<Provider[]>([]);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
@@ -105,7 +105,7 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
     setSaving(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("service_providers").insert({
       user_id: userId, category_id: providerCategory, display_title: providerTitle.trim(),
-      description: providerDescription.trim(), city: "Bouaké", neighborhood_id: neighborhoodId,
+      description: providerDescription.trim(), city, neighborhood_id: neighborhoodId,
       experience_years: experience === "" ? null : Number(experience),
       public_latitude: providerPublicLocation ? providerGps?.latitude ?? null : null,
       public_longitude: providerPublicLocation ? providerGps?.longitude ?? null : null
@@ -125,7 +125,7 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
     setSaving(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("service_requests").insert({
       requester_id: userId, category_id: requestCategory, title: requestTitle.trim(),
-      description: requestDescription.trim(), city: "Bouaké", neighborhood_id: neighborhoodId,
+      description: requestDescription.trim(), city, neighborhood_id: neighborhoodId,
       urgency, visibility: "providers"
     });
     if (insertError) setError("Votre demande n'a pas pu être publiée. Vérifiez les champs et réessayez.");
@@ -175,7 +175,7 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin }: Props) {
     <section id="services-proximite" style={{ marginTop: 36, display: "grid", gap: 18 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
         <div>
-          <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>SERVICE LOCAL · BOUAKÉ</span>
+          <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>SERVICE LOCAL · {city.toLocaleUpperCase("fr")}</span>
           <h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Services de proximité</h2>
           <p style={{ ...mutedStyle, margin: 0 }}>Des demandes réelles, des professionnels identifiés et des propositions encadrées.</p>
         </div>
