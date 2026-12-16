@@ -32,8 +32,9 @@ const button = { minHeight: 40, display: "inline-flex", alignItems: "center", ju
 const muted = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
 const label = { display: "grid", gap: 6, color: "#344054", fontSize: 12, fontWeight: 700 } as const;
 
-type Props = { userId: string; neighborhoodId: string | null };
-export default function OpportunitiesHub({ userId, neighborhoodId, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
+type Props = { userId: string; neighborhoodId: string | null; city?: string | null };
+export default function OpportunitiesHub({ userId, neighborhoodId, city: profileCity }: Props) {
+  const city = profileCity?.trim() || "Bouaké";
   const [categories, setCategories] = useState<Category[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
