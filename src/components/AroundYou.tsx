@@ -84,7 +84,6 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     const profilesRequest = authData.user
       ? (async () => {
           const allProfiles: any[] = [];
-          const freshSince = new Date(Date.now() - 15 * 60 * 1000).toISOString();
           for (let from = 0; ; from += 1000) {
             const { data, error } = await client.from("profiles")
               .select("id,username,display_name,bio,city,country_code,neighborhood_id,is_verified,avatar_path,share_location,public_latitude,public_longitude,public_location_updated_at")
@@ -360,7 +359,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
           <iframe title="Carte OpenStreetMap des communautés KOUMA en Afrique" src={mapUrl} loading="lazy" />
           {[...mapPlaces, ...memberLocations].map(place => {
             const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
-            return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""}`} style={markerPosition(place)} title={place.title} aria-label={`Afficher ${place.title}`} onClick={() => window.dispatchEvent(new CustomEvent("kouma-around-open-map"))}>
+            return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""}`} style={markerPosition(place)} title={place.title} aria-label={`Afficher ${place.title}`} onClick={() => document.getElementById("autour-de-vous")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
               {place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={14} />}
             </button>;
           })}
