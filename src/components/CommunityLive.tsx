@@ -61,7 +61,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     if (!supabase) return;
     const { data, error: queryError } = await supabase.from("community_live_rooms")
       .select("id,host_id,title,description,city,visibility,status,publisher_session_id,viewer_count,started_at")
-      .eq("status", "live").order("started_at", { ascending: false }).limit(30);
+      .eq("status", "live").not("publisher_session_id", "is", null).order("started_at", { ascending: false }).limit(30);
     if (!queryError) setRooms((data || []) as LiveRoom[]);
   }, []);
 
@@ -121,12 +121,12 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       await waitForIce(pc);
-      await invoke({ action: "publisher-session", roomId: room.id });
+      const publisher = await invoke({ action: "publisher-session", roomId: room.id });
       const tracks = pc.getTransceivers().filter(t => t.mid !== null).map(t => ({
         mid: t.mid,
         trackName: t.sender.track?.kind === "audio" ? "microphone" : "camera"
       }));
-      const published = await invoke({ action: "publish", roomId: room.id, sessionDescription: pc.localDescription, tracks });
+      const published = await invoke({ action: "publish", roomId: room.id, sessionId: publisher.sessionId, sessionDescription: pc.localDescription, tracks });
       if (!published?.sessionDescription) throw new Error("Le serveur vidéo n'a pas confirmé la diffusion.");
       await pc.setRemoteDescription(published.sessionDescription);
       pc.onconnectionstatechange = () => {
