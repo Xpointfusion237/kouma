@@ -652,7 +652,7 @@ export default function App() {
                 <TrendingNow />
                 <CommunityComposer userId={session.user.id} isModerator={isTrustStaff} profile={profile} avatarUrl={profileAvatarUrl} neighborhoodId={profile.neighborhood_id || null} />
                 <div className="home-section-title"><div><span className="eyebrow">VIE LOCALE</span><h2>Votre communauté à Bouaké</h2></div></div>
-                <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} />
+                <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} />
                 <MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} />
               </section>
               <aside className="home-context-column" aria-label="À découvrir">
