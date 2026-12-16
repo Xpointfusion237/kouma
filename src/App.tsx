@@ -28,19 +28,27 @@ import MemberDirectory from "./components/MemberDirectory";
 type AuthMode = "login" | "signup" | "reset";
 
 const AFRICAN_COUNTRIES = [
-  ["DZ","Algérie"],["AO","Angola"],["BJ","Bénin"],["BW","Botswana"],["BF","Burkina Faso"],
-  ["BI","Burundi"],["CV","Cap-Vert"],["CM","Cameroun"],["CF","République centrafricaine"],
-  ["TD","Tchad"],["KM","Comores"],["CG","Congo"],["CD","République démocratique du Congo"],
-  ["CI","Côte d’Ivoire"],["DJ","Djibouti"],["EG","Égypte"],["GQ","Guinée équatoriale"],
-  ["ER","Érythrée"],["SZ","Eswatini"],["ET","Éthiopie"],["GA","Gabon"],["GM","Gambie"],
-  ["GH","Ghana"],["GN","Guinée"],["GW","Guinée-Bissau"],["KE","Kenya"],["LS","Lesotho"],
-  ["LR","Liberia"],["LY","Libye"],["MG","Madagascar"],["MW","Malawi"],["ML","Mali"],
-  ["MR","Mauritanie"],["MU","Maurice"],["MA","Maroc"],["MZ","Mozambique"],["NA","Namibie"],
-  ["NE","Niger"],["NG","Nigeria"],["RW","Rwanda"],["ST","Sao Tomé-et-Principe"],
-  ["SN","Sénégal"],["SC","Seychelles"],["SL","Sierra Leone"],["SO","Somalie"],
-  ["ZA","Afrique du Sud"],["SS","Soudan du Sud"],["SD","Soudan"],["TZ","Tanzanie"],
-  ["TG","Togo"],["TN","Tunisie"],["UG","Ouganda"],["ZM","Zambie"],["ZW","Zimbabwe"]
+  ["DZ","Algérie","213"],["AO","Angola","244"],["BJ","Bénin","229"],["BW","Botswana","267"],["BF","Burkina Faso","226"],
+  ["BI","Burundi","257"],["CV","Cap-Vert","238"],["CM","Cameroun","237"],["CF","République centrafricaine","236"],
+  ["TD","Tchad","235"],["KM","Comores","269"],["CG","Congo","242"],["CD","République démocratique du Congo","243"],
+  ["CI","Côte d’Ivoire","225"],["DJ","Djibouti","253"],["EG","Égypte","20"],["GQ","Guinée équatoriale","240"],
+  ["ER","Érythrée","291"],["SZ","Eswatini","268"],["ET","Éthiopie","251"],["GA","Gabon","241"],["GM","Gambie","220"],
+  ["GH","Ghana","233"],["GN","Guinée","224"],["GW","Guinée-Bissau","245"],["KE","Kenya","254"],["LS","Lesotho","266"],
+  ["LR","Liberia","231"],["LY","Libye","218"],["MG","Madagascar","261"],["MW","Malawi","265"],["ML","Mali","223"],
+  ["MR","Mauritanie","222"],["MU","Maurice","230"],["MA","Maroc","212"],["MZ","Mozambique","258"],["NA","Namibie","264"],
+  ["NE","Niger","227"],["NG","Nigeria","234"],["RW","Rwanda","250"],["ST","Sao Tomé-et-Principe","239"],
+  ["SN","Sénégal","221"],["SC","Seychelles","248"],["SL","Sierra Leone","232"],["SO","Somalie","252"],
+  ["ZA","Afrique du Sud","27"],["SS","Soudan du Sud","211"],["SD","Soudan","249"],["TZ","Tanzanie","255"],
+  ["TG","Togo","228"],["TN","Tunisie","216"],["UG","Ouganda","256"],["ZM","Zambie","260"],["ZW","Zimbabwe","263"]
 ] as const;
+
+function normalizeAfricanPhone(value: string, countryCode: string) {
+  const digits = value.replace(/[^0-9]/g, "");
+  if (value.trim().startsWith("+")) return `+${digits}`;
+  if (value.trim().startsWith("00")) return `+${digits.slice(2)}`;
+  const country = AFRICAN_COUNTRIES.find(([code]) => code === countryCode);
+  return country ? `+${country[2]}${digits}` : `+${digits}`;
+}
 
 // Liste blanche des espaces : un ancien lien ou un hash invalide revient à l'accueil.
 const KOUMA_VIEWS = new Set([
@@ -67,6 +75,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [phoneCountryCode, setPhoneCountryCode] = useState("CI");
   const [authMethod, setAuthMethod] = useState<"email" | "phone">("email");
   const [phoneOtpSent, setPhoneOtpSent] = useState(false);
   const [phoneOtp, setPhoneOtp] = useState("");
@@ -475,8 +484,13 @@ export default function App() {
               </label>
             ) : (
               <label>Numéro de téléphone
-                <span className="auth-input"><Phone size={17} /><input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+2250700000000" autoComplete="tel" required disabled={phoneOtpSent} /></span>
-                <small className="auth-hint">Format international avec indicatif du pays, par exemple +225 pour la Côte d’Ivoire.</small>
+                <span className="phone-input-row">
+                  <select aria-label="Indicatif téléphonique du pays" value={phoneCountryCode} onChange={e => setPhoneCountryCode(e.target.value)} disabled={phoneOtpSent}>
+                    {AFRICAN_COUNTRIES.map(([code, country, dial]) => <option key={code} value={code}>{country} (+{dial})</option>)}
+                  </select>
+                  <span className="auth-input"><Phone size={17} /><input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="Numéro local ou international" autoComplete="tel" required disabled={phoneOtpSent} /></span>
+                </span>
+                <small className="auth-hint">Choisissez votre pays puis saisissez le numéro. Vous pouvez aussi saisir directement un numéro international commençant par +.</small>
               </label>
             )}
             {authMode === "signup" && authMethod === "phone" && phoneOtpSent && (
