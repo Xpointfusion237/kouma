@@ -26,6 +26,28 @@ const panel: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", 
 const button: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 39, padding: "8px 12px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
 const muted: CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.55 };
 
+const AFRICAN_REFERENCE_POINTS: Record<string, { lat: number; lon: number }> = {
+  DZ:{lat:36.75,lon:3.04},AO:{lat:-8.84,lon:13.23},BJ:{lat:6.50,lon:2.63},BW:{lat:-24.65,lon:25.91},BF:{lat:12.37,lon:-1.52},
+  BI:{lat:-3.43,lon:29.93},CV:{lat:14.93,lon:-23.51},CM:{lat:3.87,lon:11.52},CF:{lat:4.36,lon:18.56},TD:{lat:12.13,lon:15.05},
+  KM:{lat:-11.70,lon:43.26},CG:{lat:-4.27,lon:15.28},CD:{lat:-4.32,lon:15.31},CI:{lat:6.82,lon:-5.28},DJ:{lat:11.59,lon:43.15},
+  EG:{lat:30.04,lon:31.24},GQ:{lat:3.75,lon:8.78},ER:{lat:15.33,lon:38.93},SZ:{lat:-26.32,lon:31.14},ET:{lat:9.03,lon:38.74},
+  GA:{lat:0.39,lon:9.45},GM:{lat:13.45,lon:-16.58},GH:{lat:5.56,lon:-0.20},GN:{lat:9.64,lon:-13.58},GW:{lat:11.86,lon:-15.60},
+  KE:{lat:-1.29,lon:36.82},LS:{lat:-29.31,lon:27.48},LR:{lat:6.30,lon:-10.80},LY:{lat:32.89,lon:13.19},MG:{lat:-18.91,lon:47.52},
+  MW:{lat:-13.96,lon:33.79},ML:{lat:12.64,lon:-8.00},MR:{lat:18.07,lon:-15.96},MU:{lat:-20.16,lon:57.50},MA:{lat:34.02,lon:-6.84},
+  MZ:{lat:-25.97,lon:32.58},NA:{lat:-22.56,lon:17.08},NE:{lat:13.51,lon:2.12},NG:{lat:9.06,lon:7.49},RW:{lat:-1.94,lon:30.06},
+  ST:{lat:0.34,lon:6.73},SN:{lat:14.72,lon:-17.47},SC:{lat:-4.62,lon:55.45},SL:{lat:8.48,lon:-13.23},SO:{lat:2.05,lon:45.32},
+  ZA:{lat:-25.75,lon:28.19},SS:{lat:4.85,lon:31.58},SD:{lat:15.50,lon:32.56},TZ:{lat:-6.16,lon:35.75},TG:{lat:6.13,lon:1.22},
+  TN:{lat:36.81,lon:10.18},UG:{lat:0.35,lon:32.58},ZM:{lat:-15.39,lon:28.32},ZW:{lat:-17.83,lon:31.05}
+};
+const CITY_REFERENCE_POINTS: Record<string, { lat: number; lon: number }> = {
+  "bouake":{lat:7.69,lon:-5.03},"bouaké":{lat:7.69,lon:-5.03},
+  "abidjan":{lat:5.36,lon:-4.01},"yamoussoukro":{lat:6.82,lon:-5.28}
+};
+function approximateMemberLocation(city: string | null, countryCode: string | null) {
+  const normalizedCity = (city || "").trim().toLocaleLowerCase("fr");
+  return CITY_REFERENCE_POINTS[normalizedCity] || (countryCode ? AFRICAN_REFERENCE_POINTS[countryCode] : null) || null;
+}
+
 function distanceKm(a: { lat: number; lon: number }, b: { latitude?: number | null; longitude?: number | null }) {
   if (!Number.isFinite(b.latitude) || !Number.isFinite(b.longitude)) return null;
   const radians = (value: number) => value * Math.PI / 180;
@@ -66,9 +88,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
           for (let from = 0; ; from += 1000) {
             const { data, error } = await client.from("profiles")
               .select("id,username,display_name,bio,city,country_code,neighborhood_id,is_verified,avatar_path,share_location,public_latitude,public_longitude,public_location_updated_at")
-              .eq("is_discoverable", true).eq("share_location", true)
-              .not("public_latitude", "is", null).not("public_longitude", "is", null)
-              .gte("public_location_updated_at", freshSince)
+              .eq("is_discoverable", true)
               .order("id", { ascending: true }).range(from, from + 999);
             if (error) return { data: null, error };
             allProfiles.push(...(data || []));
@@ -114,7 +134,18 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "mobility" as const, createdAt: x.created_at, latitude: x.public_latitude, longitude: x.public_longitude })),
       ...(solidarity.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description, area: names.get(x.neighborhood_id) || x.city || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "solidarity" as const, createdAt: x.created_at, tag: `${x.post_type === "request" ? "Demande" : "Offre"} · ${x.category} · ${x.urgency === "urgent" ? "Urgent" : x.urgency === "low" ? "Faible priorité" : "Normal"}` })),
       ...(opportunities.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description, area: x.location_label || names.get(x.neighborhood_id) || x.city || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "opportunity" as const, createdAt: x.created_at, tag: `${categoryNames.get(x.category_id) || "Opportunité"} · ${x.opportunity_type} · ${x.work_mode}${x.contract_type ? ` · ${x.contract_type}` : ""}${x.application_deadline ? ` · limite ${new Date(`${x.application_deadline}T00:00:00`).toLocaleDateString("fr-FR")}` : ""}` })),
-      ...(profiles.data || []).map((x: any) => ({ id: x.id, title: x.display_name || x.username || "Koumayeur", detail: x.bio || (x.username ? `@${x.username}` : "Membre de la communauté KOUMA"), area: [x.city, x.country_code].filter(Boolean).join(" · ") || "Afrique", neighborhoodId: x.neighborhood_id, kind: "member" as const, createdAt: x.public_location_updated_at, avatarUrl: x.avatar_path ? avatarUrlByPath.get(x.avatar_path) || null : null, latitude: x.public_latitude, longitude: x.public_longitude, tag: x.is_verified ? "Profil vérifié · position partagée" : "Position partagée volontairement" })),
+      ...(profiles.data || []).map((x: any) => {
+        const freshSharedGps = Boolean(x.share_location && Number.isFinite(x.public_latitude) && Number.isFinite(x.public_longitude)
+          && x.public_location_updated_at && new Date(x.public_location_updated_at).getTime() >= Date.now() - 15 * 60 * 1000);
+        const reference = freshSharedGps ? { lat: x.public_latitude, lon: x.public_longitude } : approximateMemberLocation(x.city, x.country_code);
+        return { id: x.id, title: x.display_name || x.username || "Koumayeur",
+          detail: x.bio || (x.username ? `@${x.username}` : "Membre de la communauté KOUMA"),
+          area: [x.city, x.country_code].filter(Boolean).join(" · ") || "Afrique", neighborhoodId: x.neighborhood_id,
+          kind: "member" as const, createdAt: x.public_location_updated_at,
+          avatarUrl: x.avatar_path ? avatarUrlByPath.get(x.avatar_path) || null : null,
+          latitude: reference?.lat ?? null, longitude: reference?.lon ?? null,
+          tag: freshSharedGps ? "Position GPS partagée volontairement" : reference ? "Position approximative · GPS privé" : "Ville à localiser" };
+      }),
       ...(announcements.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.body, area: names.get(x.neighborhood_id) || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "announcement" as const, createdAt: x.created_at, tag: `Annonce communautaire · expire le ${new Date(x.expires_at).toLocaleDateString("fr-FR")}` })),
       ...(events.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: `${x.description} · Lieu : ${x.venue}`, area: names.get(x.neighborhood_id) || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "event" as const, createdAt: x.starts_at, tag: `Événement · ${new Date(x.starts_at).toLocaleString("fr-FR")}` }))
     ];
@@ -325,10 +356,17 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
           <h2><MapPin size={18} /> Autour de vous</h2>
           <a href="#autour-de-vous">Voir carte <ExternalLink size={12} /></a>
         </div>
-        <a className="around-compact-map" href={mapLink} target="_blank" rel="noreferrer" aria-label="Ouvrir la carte des membres KOUMA en Afrique">
+        <div className="around-compact-map" aria-label="Carte des communautés KOUMA en Afrique">
           <iframe title="Carte OpenStreetMap des communautés KOUMA en Afrique" src={mapUrl} loading="lazy" />
+          {[...mapPlaces, ...memberLocations].map(place => {
+            const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
+            return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""}`} style={markerPosition(place)} title={place.title} aria-label={`Afficher ${place.title}`} onClick={() => window.dispatchEvent(new CustomEvent("kouma-around-open-map"))}>
+              {place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={14} />}
+            </button>;
+          })}
           <span>KOUMA · AFRIQUE</span>
-        </a>
+          <a className="around-compact-open" href={mapLink} target="_blank" rel="noreferrer">Ouvrir la carte</a>
+        </div>
         <div className="around-compact-stats">
           <span><i className="stat-blue" />Commerces <b>{count("shop")}</b></span>
           <span><i className="stat-green" />Services <b>{count("service")}</b></span>
