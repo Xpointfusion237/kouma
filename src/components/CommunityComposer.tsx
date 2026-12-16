@@ -104,6 +104,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       .on("postgres_changes", { event: "*", schema: "public", table: "community_posts" }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "community_post_comments" }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "community_post_reactions" }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_comment_reactions" }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "community_post_reports" }, () => void load())
       .subscribe();
     return () => { if (supabase) void supabase.removeChannel(channel); };
