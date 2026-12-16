@@ -58,7 +58,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     if (!client) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
     setLoading(true);
     setError("");
-    const { data: authData } = await supabase.auth.getUser();
+    const { data: authData } = await client.auth.getUser();
     const profilesRequest = authData.user
       ? (async () => {
           const allProfiles: any[] = [];
@@ -78,22 +78,22 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
         })()
       : Promise.resolve({ data: [], error: null });
     if (authData.user) {
-      const { data: ownProfile } = await supabase.from("profiles").select("share_location").eq("id", authData.user.id).maybeSingle();
+      const { data: ownProfile } = await client.from("profiles").select("share_location").eq("id", authData.user.id).maybeSingle();
       setMyLocationShared(Boolean(ownProfile?.share_location));
     }
     const [shops, products, providers, alerts, mobility, solidarity, opportunities, opportunityCategories, areas, profiles, announcements, events] = await Promise.all([
-      supabase.from("market_shops").select("id,name,description,neighborhood_id,location_label,public_latitude,public_longitude,created_at").eq("verification_status", "verified").eq("shop_status", "active").limit(100),
-      supabase.from("market_products").select("id,name,description,price_xof,stock_status,created_at,shop:market_shops!inner(name,neighborhood_id,location_label,public_latitude,public_longitude)").eq("publication_status", "published").limit(100),
-      supabase.from("service_providers").select("id,display_title,description,neighborhood_id,city,public_latitude,public_longitude,created_at").eq("verification_status", "verified").eq("city", "Bouaké").limit(100),
-      supabase.from("community_alerts").select("id,title,description,neighborhood_id,location_label,created_at").in("status", ["open", "being_handled"]).gt("expires_at", new Date().toISOString()).limit(100),
-      supabase.from("mobility_reports").select("id,title,description,neighborhood_id,location_label,created_at,public_latitude,public_longitude").in("status", ["open", "confirmed"]).gt("expires_at", new Date().toISOString()).limit(100),
-      supabase.from("solidarity_posts").select("id,title,description,city,neighborhood_id,post_type,category,urgency,created_at").in("status", ["open", "in_progress"]).eq("city", "Bouaké").order("created_at", { ascending: false }).limit(100),
-      supabase.from("opportunities").select("id,title,description,city,neighborhood_id,location_label,opportunity_type,category_id,work_mode,contract_type,application_deadline,created_at").eq("status", "published").eq("moderation_status", "approved").eq("city", "Bouaké").or(`application_deadline.is.null,application_deadline.gte.${new Date().toISOString().slice(0,10)}`).order("published_at", { ascending: false }).limit(100),
-      supabase.from("opportunity_categories").select("id,name").eq("is_active", true),
-      supabase.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name"),
+      client.from("market_shops").select("id,name,description,neighborhood_id,location_label,public_latitude,public_longitude,created_at").eq("verification_status", "verified").eq("shop_status", "active").limit(100),
+      client.from("market_products").select("id,name,description,price_xof,stock_status,created_at,shop:market_shops!inner(name,neighborhood_id,location_label,public_latitude,public_longitude)").eq("publication_status", "published").limit(100),
+      client.from("service_providers").select("id,display_title,description,neighborhood_id,city,public_latitude,public_longitude,created_at").eq("verification_status", "verified").eq("city", "Bouaké").limit(100),
+      client.from("community_alerts").select("id,title,description,neighborhood_id,location_label,created_at").in("status", ["open", "being_handled"]).gt("expires_at", new Date().toISOString()).limit(100),
+      client.from("mobility_reports").select("id,title,description,neighborhood_id,location_label,created_at,public_latitude,public_longitude").in("status", ["open", "confirmed"]).gt("expires_at", new Date().toISOString()).limit(100),
+      client.from("solidarity_posts").select("id,title,description,city,neighborhood_id,post_type,category,urgency,created_at").in("status", ["open", "in_progress"]).eq("city", "Bouaké").order("created_at", { ascending: false }).limit(100),
+      client.from("opportunities").select("id,title,description,city,neighborhood_id,location_label,opportunity_type,category_id,work_mode,contract_type,application_deadline,created_at").eq("status", "published").eq("moderation_status", "approved").eq("city", "Bouaké").or(`application_deadline.is.null,application_deadline.gte.${new Date().toISOString().slice(0,10)}`).order("published_at", { ascending: false }).limit(100),
+      client.from("opportunity_categories").select("id,name").eq("is_active", true),
+      client.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name"),
       profilesRequest,
-      supabase.from("community_announcements").select("id,title,body,neighborhood_id,visibility,expires_at,created_at").eq("status", "published").gt("expires_at", new Date().toISOString()).eq("city", "Bouaké").order("created_at", { ascending: false }).limit(100),
-      supabase.from("community_events").select("id,title,description,venue,neighborhood_id,visibility,starts_at,ends_at").eq("status", "published").gt("ends_at", new Date().toISOString()).eq("city", "Bouaké").order("starts_at", { ascending: true }).limit(100)
+      client.from("community_announcements").select("id,title,body,neighborhood_id,visibility,expires_at,created_at").eq("status", "published").gt("expires_at", new Date().toISOString()).eq("city", "Bouaké").order("created_at", { ascending: false }).limit(100),
+      client.from("community_events").select("id,title,description,venue,neighborhood_id,visibility,starts_at,ends_at").eq("status", "published").gt("ends_at", new Date().toISOString()).eq("city", "Bouaké").order("starts_at", { ascending: true }).limit(100)
     ]);
     if (shops.error || products.error || providers.error || alerts.error || mobility.error || solidarity.error || opportunities.error || opportunityCategories.error || areas.error || profiles.error || announcements.error || events.error) {
       setError("Certaines ressources ne sont pas accessibles. Vérifiez les droits de lecture Supabase.");
@@ -101,7 +101,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     const avatarPaths = [...new Set((profiles.data || []).map((x: any) => x.avatar_path).filter(Boolean))] as string[];
     const avatarUrlByPath = new Map<string, string>();
     if (avatarPaths.length) {
-      const { data: signedAvatars } = await supabase.storage.from("kouma-avatars").createSignedUrls(avatarPaths, 3600);
+      const { data: signedAvatars } = await client.storage.from("kouma-avatars").createSignedUrls(avatarPaths, 3600);
       (signedAvatars || []).forEach((item: any) => { if (item.path && item.signedUrl) avatarUrlByPath.set(item.path, item.signedUrl); });
     }
     const names = new Map((areas.data || []).map((n: any) => [n.id, n.name]));
