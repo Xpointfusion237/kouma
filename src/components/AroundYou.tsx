@@ -357,9 +357,9 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
         </div>
         <div className="around-compact-map" aria-label="Carte des communautés KOUMA en Afrique">
           <iframe title="Carte OpenStreetMap des communautés KOUMA en Afrique" src={mapUrl} loading="lazy" />
-          {[...mapPlaces, ...memberLocations].map(place => {
+          {[...mapPlaces, ...memberLocations].map((place, index) => {
             const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
-            return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""}`} style={markerPosition(place)} title={place.title} aria-label={`Afficher ${place.title}`} onClick={() => document.getElementById("autour-de-vous")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 11}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 11}px` : undefined }} title={place.title} aria-label={`Afficher ${place.title}`} onClick={() => document.getElementById("autour-de-vous")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
               {place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={14} />}
             </button>;
           })}
@@ -412,9 +412,9 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       <div className="kouma-live-map">
         <iframe title="Carte OpenStreetMap des membres KOUMA en Afrique" src={mapUrl} loading="lazy" />
         <div className="kouma-map-label"><MapPin size={14} /> KOUMAYEURS · AFRIQUE</div>
-        {[...mapPlaces, ...memberLocations].map(place => {
+        {[...mapPlaces, ...memberLocations].map((place, index) => {
           const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
-          return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={markerPosition(place)} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={place.title}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
+          return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 15}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 15}px` : undefined }} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={place.title}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
         })}
         {selectedPlace && <div className="kouma-map-popup"><button type="button" aria-label="Fermer" onClick={() => setSelectedPlaceId(null)}>×</button><strong>{selectedPlace.title}</strong><span>{selectedPlace.detail}</span><small><MapPin size={12} /> {selectedPlace.area}</small></div>}
         {gps && <span className="kouma-map-you" title="Votre position" style={markerPosition({ latitude: gps.lat, longitude: gps.lon } as Place)}>Vous</span>}
