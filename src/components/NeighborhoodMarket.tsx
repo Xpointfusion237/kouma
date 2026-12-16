@@ -12,9 +12,10 @@ const card: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", b
 const field: React.CSSProperties = { width: "100%", minWidth: 0, minHeight: 42, padding: "10px 12px", border: "1px solid #d7dee8", borderRadius: 8, color: "#172033", background: "#fff", font: "inherit" };
 const primary: React.CSSProperties = { minHeight: 40, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "9px 13px", border: 0, borderRadius: 8, color: "#fff", background: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
 const muted: React.CSSProperties = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
-type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean };
+type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean; city?: string | null };
 
-export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
+export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {
+  const city = profileCity?.trim() || "Bouaké";
   const [categories, setCategories] = useState<Category[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
