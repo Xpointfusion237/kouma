@@ -678,14 +678,14 @@ export default function App() {
             {activeView === "explorer" && <><AroundYou neighborhoodId={profile.neighborhood_id || null} /><NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} /></>}
             {activeView === "autour-de-vous" && <AroundYou neighborhoodId={profile.neighborhood_id || null} />}
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
-            {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />}
-            {activeView === "annonces-evenements" && <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} />}
-            {activeView === "communaute" && <><CommunityComposer userId={session.user.id} isModerator={isTrustStaff} profile={profile} avatarUrl={profileAvatarUrl} neighborhoodId={profile.neighborhood_id || null} /><CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} /><MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} /></>}
-            {activeView === "entraide" && <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />}
-            {activeView === "opportunites" && <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} />}
-            {activeView === "services" && <ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />}
-            {activeView === "alertes" && <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />}
-            {activeView === "mobilite" && <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} />}
+            {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
+            {activeView === "annonces-evenements" && <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} />}
+            {activeView === "communaute" && <><CommunityComposer userId={session.user.id} isModerator={isTrustStaff} profile={profile} avatarUrl={profileAvatarUrl} neighborhoodId={profile.neighborhood_id || null} /><CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} /><MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} /></>}
+            {activeView === "entraide" && <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
+            {activeView === "opportunites" && <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
+            {activeView === "services" && <ServiceHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
+            {activeView === "alertes" && <CommunityAlerts userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
+            {activeView === "mobilite" && <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
             {activeView === "savoirs" && <KnowledgeHub userId={session.user.id} />}
             {activeView === "securite" && <TrustSafetyHub userId={session.user.id} isTrustStaff={isTrustStaff} />}
             {activeView === "messages" && <div className="workspace-placeholder"><MessageCircle size={30}/><h2>Messagerie en préparation</h2><p>La messagerie sera affichée ici lorsqu’elle sera reliée à ses conversations et à la synchronisation sécurisée.</p><span>Bientôt disponible</span></div>}
