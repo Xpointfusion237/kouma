@@ -83,9 +83,10 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       .on("postgres_changes", { event: "*", schema: "public", table: "community_live_rooms", filter: "id=eq." + activeRoom.id }, payload => {
         if (payload.eventType === "UPDATE" && (payload.new as LiveRoom).status === "ended") {
           setNotice("Ce direct est terminé.");
+          pcRef.current?.getSenders().forEach(sender => sender.track?.stop());
+          pcRef.current?.close(); pcRef.current = null;
           setActiveRoom(null);
           setStream(null);
-          pcRef.current?.close(); pcRef.current = null;
         }
         void loadRooms();
       })
