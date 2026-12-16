@@ -265,7 +265,7 @@ class MainActivity : Activity() {
 
     /** Exécute une opération MLS hors du thread UI et sans exposer le handle JNI. */
     private fun runMlsCommand(
-        replyProxy: androidx.webkit.WebMessagePortCompat,
+        replyProxy: androidx.webkit.JavaScriptReplyProxy,
         requestId: String,
         operation: (MlsSession) -> JSONObject
     ) {
