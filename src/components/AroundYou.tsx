@@ -167,7 +167,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
 
   const visible = useMemo(() => {
     const filtered = places.filter(p => filter === "all" || p.kind === filter)
-      .filter(p => !neighborhoodId || !p.neighborhoodId || p.neighborhoodId === neighborhoodId);
+      .filter(p => p.kind === "member" || !neighborhoodId || !p.neighborhoodId || p.neighborhoodId === neighborhoodId);
     if (!gps) return filtered;
     return filtered.sort((a, b) => {
       const da = distanceKm(gps, a);
@@ -239,7 +239,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     );
   }
 
-  const memberLocations = visible.filter(place => place.kind === "member" && Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
+  const memberLocations = places.filter(place => place.kind === "member" && Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
   const mapCoordinates = [...memberLocations, ...(gps ? [{ latitude: gps.lat, longitude: gps.lon }] : [])];
   const minLat = mapCoordinates.length ? Math.min(...mapCoordinates.map(p => p.latitude as number)) : 7.59;
   const maxLat = mapCoordinates.length ? Math.max(...mapCoordinates.map(p => p.latitude as number)) : 7.79;
