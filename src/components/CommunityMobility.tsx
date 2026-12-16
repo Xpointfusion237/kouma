@@ -10,7 +10,7 @@ type Report = {
   public_latitude: number | null; public_longitude: number | null;
 };
 type Feedback = { report_id: string; feedback_type: string };
-type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean };
+type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean; city?: string | null };
 
 const types = [
   ["traffic", "Circulation ralentie"],
@@ -29,7 +29,8 @@ const field = { width: "100%", minWidth: 0, minHeight: 42, padding: "10px 12px",
 const primary = { minHeight: 40, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "9px 13px", border: 0, borderRadius: 8, color: "#fff", background: "#1a4d8f", fontWeight: 700, cursor: "pointer" } as const;
 const muted = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
 
-export default function CommunityMobility({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
+export default function CommunityMobility({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {
+  const city = profileCity?.trim() || "Bouaké";
   const [reports, setReports] = useState<Report[]>([]);
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
