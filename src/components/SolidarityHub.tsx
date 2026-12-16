@@ -27,9 +27,10 @@ const primary = { minHeight: 40, display: "inline-flex", alignItems: "center", j
 const muted = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
 const label = { display: "grid", gap: 6, color: "#344054", fontSize: 12, fontWeight: 700 } as const;
 
-type Props = { userId: string; neighborhoodId: string | null };
+type Props = { userId: string; neighborhoodId: string | null; city?: string | null };
 
-export default function SolidarityHub({ userId, neighborhoodId, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
+export default function SolidarityHub({ userId, neighborhoodId, city: profileCity }: Props) {
+  const city = profileCity?.trim() || "Bouaké";
   const [posts, setPosts] = useState<Post[]>([]);
   const [responses, setResponses] = useState<Response[]>([]);
   const [postType, setPostType] = useState<"request" | "offer">("request");
