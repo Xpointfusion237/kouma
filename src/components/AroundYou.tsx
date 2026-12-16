@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertTriangle, Route, ExternalLink, HandHeart, Briefcase, Users, Package, Megaphone, CalendarDays } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -51,6 +51,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [myLocationShared, setMyLocationShared] = useState(false);
   const [locationBusy, setLocationBusy] = useState(false);
+  const lastLocationSync = useRef(0);
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
@@ -58,7 +59,22 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     setError("");
     const { data: authData } = await supabase.auth.getUser();
     const profilesRequest = authData.user
-      ? supabase.from("profiles").select("id,username,display_name,bio,city,country_code,neighborhood_id,is_verified,avatar_path,share_location,public_latitude,public_longitude,public_location_updated_at").eq("is_discoverable", true).eq("share_location", true).not("public_latitude", "is", null).not("public_longitude", "is", null).limit(1000)
+      ? (async () => {
+          const allProfiles: any[] = [];
+          const freshSince = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await supabase.from("profiles")
+              .select("id,username,display_name,bio,city,country_code,neighborhood_id,is_verified,avatar_path,share_location,public_latitude,public_longitude,public_location_updated_at")
+              .eq("is_discoverable", true).eq("share_location", true)
+              .not("public_latitude", "is", null).not("public_longitude", "is", null)
+              .gte("public_location_updated_at", freshSince)
+              .order("id", { ascending: true }).range(from, from + 999);
+            if (error) return { data: null, error };
+            allProfiles.push(...(data || []));
+            if (!data || data.length < 1000) break;
+          }
+          return { data: allProfiles, error: null };
+        })()
       : Promise.resolve({ data: [], error: null });
     if (authData.user) {
       const { data: ownProfile } = await supabase.from("profiles").select("share_location").eq("id", authData.user.id).maybeSingle();
@@ -108,6 +124,35 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (!myLocationShared || !supabase || !navigator.geolocation) return;
+    let active = true;
+    const syncPosition = async (position: GeolocationPosition) => {
+      if (!active || Date.now() - lastLocationSync.current < 60_000) return;
+      lastLocationSync.current = Date.now();
+      const { data: authData } = await supabase.auth.getUser();
+      if (!active || !authData.user) return;
+      await supabase.from("profiles").update({
+        public_latitude: Number(position.coords.latitude.toFixed(3)),
+        public_longitude: Number(position.coords.longitude.toFixed(3)),
+        public_location_updated_at: new Date().toISOString()
+      }).eq("id", authData.user.id);
+    };
+    const watchId = navigator.geolocation.watchPosition(position => { void syncPosition(position); }, () => undefined, {
+      enableHighAccuracy: false, maximumAge: 60_000, timeout: 15_000
+    });
+    const refreshId = setInterval(() => {
+      navigator.geolocation.getCurrentPosition(position => { void syncPosition(position); }, () => undefined, {
+        enableHighAccuracy: false, maximumAge: 60_000, timeout: 15_000
+      });
+    }, 180_000);
+    return () => {
+      active = false;
+      navigator.geolocation.clearWatch(watchId);
+      clearInterval(refreshId);
+    };
+  }, [myLocationShared]);
 
   useEffect(() => {
     const client = supabase;
@@ -209,8 +254,8 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }));
       const { error: updateError } = await supabase.from("profiles").update({
         share_location: true,
-        public_latitude: position.coords.latitude,
-        public_longitude: position.coords.longitude,
+        public_latitude: Number(position.coords.latitude.toFixed(3)),
+        public_longitude: Number(position.coords.longitude.toFixed(3)),
         public_location_updated_at: new Date().toISOString()
       }).eq("id", authData.user.id);
       if (updateError) throw updateError;
@@ -240,25 +285,30 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   }
 
   const memberLocations = places.filter(place => place.kind === "member" && Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
-  const mapCoordinates = [...memberLocations, ...(gps ? [{ latitude: gps.lat, longitude: gps.lon }] : [])];
+  const geolocatedPlaces = places.filter(place => Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
+  const mapCoordinates = [...geolocatedPlaces, ...(gps ? [{ latitude: gps.lat, longitude: gps.lon }] : [])];
   const minLat = mapCoordinates.length ? Math.min(...mapCoordinates.map(p => p.latitude as number)) : 7.59;
   const maxLat = mapCoordinates.length ? Math.max(...mapCoordinates.map(p => p.latitude as number)) : 7.79;
   const minLon = mapCoordinates.length ? Math.min(...mapCoordinates.map(p => p.longitude as number)) : -5.13;
   const maxLon = mapCoordinates.length ? Math.max(...mapCoordinates.map(p => p.longitude as number)) : -4.93;
   const center = { lat: (minLat + maxLat) / 2, lon: (minLon + maxLon) / 2 };
-  const delta = Math.max(0.025, (maxLat - minLat) / 2 + 0.035, (maxLon - minLon) / 2 + 0.035);
-  const bbox = [minLon - 0.035, minLat - 0.035, maxLon + 0.035, maxLat + 0.035].join("%2C");
+  const span = Math.max(maxLat - minLat, maxLon - minLon);
+  const padding = Math.max(0.025, span * 0.12);
+  const north = Math.min(84, maxLat + padding);
+  const south = Math.max(-84, minLat - padding);
+  const west = minLon - padding;
+  const east = maxLon + padding;
+  const bbox = [west, south, east, north].join("%2C");
   const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik`;
-  const mapLink = `https://www.openstreetmap.org/#map=5/${center.lat}/${center.lon}`;
+  const zoom = span > 20 ? 3 : span > 8 ? 4 : span > 3 ? 5 : span > 1 ? 7 : span > 0.3 ? 9 : span > 0.1 ? 11 : 13;
+  const mapLink = `https://www.openstreetmap.org/#map=${zoom}/${center.lat}/${center.lon}`;
   const mapPlaces = visible.filter(place => place.kind !== "member" && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
-    && (place.latitude as number) >= center.lat - delta && (place.latitude as number) <= center.lat + delta
-    && (place.longitude as number) >= center.lon - delta && (place.longitude as number) <= center.lon + delta);
+    && (place.latitude as number) >= south && (place.latitude as number) <= north
+    && (place.longitude as number) >= west && (place.longitude as number) <= east);
   const selectedPlace = visible.find(place => place.id === selectedPlaceId) || null;
   const mercatorY = (latitude: number) => Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360));
-  const north = center.lat + delta;
-  const south = center.lat - delta;
   const markerPosition = (place: Place) => ({
-    left: `${(((place.longitude as number) - (center.lon - delta)) / (2 * delta)) * 100}%`,
+    left: `${(((place.longitude as number) - west) / (east - west)) * 100}%`,
     top: `${((mercatorY(north) - mercatorY(place.latitude as number)) / (mercatorY(north) - mercatorY(south))) * 100}%`
   });
   const routeLink = (place: Place) => gps && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
@@ -273,9 +323,9 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
           <h2><MapPin size={18} /> Autour de vous</h2>
           <a href="#autour-de-vous">Voir carte <ExternalLink size={12} /></a>
         </div>
-        <a className="around-compact-map" href={mapLink} target="_blank" rel="noreferrer" aria-label="Ouvrir la carte de Bouaké">
+        <a className="around-compact-map" href={mapLink} target="_blank" rel="noreferrer" aria-label="Ouvrir la carte des membres KOUMA en Afrique">
           <iframe title="Carte OpenStreetMap de Bouaké" src={mapUrl} loading="lazy" />
-          <span>Bouaké</span>
+          <span>KOUMA · AFRIQUE</span>
         </a>
         <div className="around-compact-stats">
           <span><i className="stat-blue" />Commerces <b>{count("shop")}</b></span>
@@ -321,14 +371,14 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       {gps && <div style={{ margin: "0 0 12px" }}><p style={{ ...muted, margin: "0 0 8px" }}>Choisissez votre mode de déplacement. Votre position sera transmise à OpenStreetMap uniquement à l’ouverture de l’itinéraire ; KOUMA ne l’enregistre pas.</p><label style={{ display: "inline-grid", gap: 5, color: "#344054", fontSize: 12, fontWeight: 700 }}>Mode de déplacement<select value={routeMode} onChange={e => setRouteMode(e.target.value as "car" | "bike" | "foot")} style={{ minHeight: 38, padding: "7px 10px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f" }}><option value="car">En voiture</option><option value="bike">À vélo</option><option value="foot">À pied</option></select></label></div>}
 
       <div className="kouma-live-map">
-        <iframe title="Carte OpenStreetMap des activités KOUMA à Bouaké" src={mapUrl} loading="lazy" />
+        <iframe title="Carte OpenStreetMap des membres KOUMA en Afrique" src={mapUrl} loading="lazy" />
         <div className="kouma-map-label"><MapPin size={14} /> KOUMAYEURS · AFRIQUE</div>
         {[...mapPlaces, ...memberLocations].map(place => {
           const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
           return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={markerPosition(place)} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={place.title}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
         })}
         {selectedPlace && <div className="kouma-map-popup"><button type="button" aria-label="Fermer" onClick={() => setSelectedPlaceId(null)}>×</button><strong>{selectedPlace.title}</strong><span>{selectedPlace.detail}</span><small><MapPin size={12} /> {selectedPlace.area}</small></div>}
-        {gps && <span className="kouma-map-you" title="Votre position" style={{ left: "50%", top: "50%" }}>Vous</span>}
+        {gps && <span className="kouma-map-you" title="Votre position" style={markerPosition({ latitude: gps.lat, longitude: gps.lon } as Place)}>Vous</span>}
         {!loading && mapPlaces.length === 0 && memberLocations.length === 0 && <div className="kouma-map-empty">Aucun Koumayeur ne partage encore sa position GPS. Les membres apparaîtront ici lorsqu’ils activeront le partage.</div>}
         <div className="kouma-map-count">{memberLocations.length} Koumayeur(s) géolocalisé(s) · {mapPlaces.length} autre(s) repère(s)</div>
       </div>
