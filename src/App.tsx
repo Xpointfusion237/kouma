@@ -656,7 +656,7 @@ export default function App() {
                 <MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} />
               </section>
               <aside className="home-context-column" aria-label="À découvrir">
-                <AroundYou neighborhoodId={profile.neighborhood_id || null} compact />
+                <AroundYou neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} compact />
                 <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
               </aside>
             </div>
@@ -675,7 +675,7 @@ export default function App() {
               } as Record<string,string>)[activeView] || "Espace KOUMA"}</h1>
               <p>Un espace dédié. Retrouvez ici les outils et les informations de cette rubrique.</p>
             </div>
-            {activeView === "explorer" && <><AroundYou neighborhoodId={profile.neighborhood_id || null} /><NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} /></>}
+            {activeView === "explorer" && <><AroundYou neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} /><NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} /></>}
             {activeView === "autour-de-vous" && <AroundYou neighborhoodId={profile.neighborhood_id || null} />}
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
             {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
