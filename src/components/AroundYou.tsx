@@ -99,21 +99,18 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     setLoading(true);
     setError("");
     const { data: authData } = await client.auth.getUser();
-    const profilesRequest = authData.user
-      ? (async () => {
-          const allProfiles: any[] = [];
-          for (let from = 0; ; from += 1000) {
-            const { data, error } = await client.from("profiles")
-              .select("id,username,display_name,bio,city,country_code,neighborhood_id,is_verified,avatar_path,share_location,public_latitude,public_longitude,public_location_updated_at")
-              .eq("is_discoverable", true)
-              .order("id", { ascending: true }).range(from, from + 999);
-            if (error) return { data: null, error };
-            allProfiles.push(...(data || []));
-            if (!data || data.length < 1000) break;
-          }
-          return { data: allProfiles, error: null };
-        })()
-      : Promise.resolve({ data: [], error: null });
+    const profilesRequest = (async () => {
+      const allProfiles: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await client.from("discoverable_profiles")
+          .select("id,username,display_name,bio,city,country_code,neighborhood_id,is_verified,avatar_path,share_location,public_latitude,public_longitude,public_location_updated_at")
+          .order("id", { ascending: true }).range(from, from + 999);
+        if (error) return { data: null, error };
+        allProfiles.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+      return { data: allProfiles, error: null };
+    })();
     if (authData.user) {
       const { data: ownProfile } = await client.from("profiles").select("share_location").eq("id", authData.user.id).maybeSingle();
       setMyLocationShared(Boolean(ownProfile?.share_location));
