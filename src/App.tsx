@@ -352,7 +352,7 @@ export default function App() {
     setError("");
     setNotice("");
     try {
-      const normalizedPhone = phone.replace(/[\s().-]/g, "");
+      const normalizedPhone = normalizeAfricanPhone(phone, phoneCountryCode);
       if (authMode !== "reset" && authMethod === "phone" && !/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
         throw new Error("Saisissez le numéro au format international, par exemple +2250700000000.");
       }
@@ -415,7 +415,7 @@ export default function App() {
 
   async function handleResendPhoneOtp() {
     if (!supabase || busy || authMode !== "signup" || authMethod !== "phone" || !phoneOtpSent) return;
-    const normalizedPhone = phone.replace(/[\s().-]/g, "");
+      const normalizedPhone = normalizeAfricanPhone(phone, phoneCountryCode);
     setBusy(true);
     setError("");
     setNotice("");
