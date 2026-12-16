@@ -23,9 +23,10 @@ const fieldStyle = { width: "100%", minWidth: 0, minHeight: 43, padding: "10px 1
 const primaryStyle = { minHeight: 42, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "10px 14px", border: 0, borderRadius: 8, color: "#fff", background: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
 const mutedStyle = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
 
-type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean };
+type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean; city?: string | null };
 
-export default function ServiceHub({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
+export default function ServiceHub({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {
+  const city = profileCity?.trim() || "Bouaké";
   const [categories, setCategories] = useState<Category[]>([]);
   const [allProviders, setAllProviders] = useState<Provider[]>([]);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
