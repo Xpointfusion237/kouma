@@ -257,7 +257,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     <section style={{ ...panel, background: "linear-gradient(120deg,#f4f7fb,#fff)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#1a4d8f" }}><Radio size={22}/><strong>KOUMA LIVE</strong><span style={{ ...mutedText, marginLeft: "auto" }}>DIRECT VIDÉO COMMUNAUTAIRE</span></div>
       <h2 style={{ margin: "12px 0 6px", color: "#172b45" }}>Diffusez ce qui se passe autour de vous.</h2>
-      <p style={{ ...muted, lineHeight: 1.6, margin: 0 }}>Partagez un événement, une initiative ou un moment de votre ville. Les membres peuvent regarder, commenter, réagir et demander la parole.</p>
+      <p style={{ ...mutedText, lineHeight: 1.6, margin: 0 }}>Partagez un événement, une initiative ou un moment de votre ville. Les membres peuvent regarder, commenter, réagir et demander la parole.</p>
     </section>
 
     {!activeRoom && <section style={panel}>
@@ -265,8 +265,8 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       <form onSubmit={createLive} style={{ display: "grid", gap: 10 }}>
         <input value={title} onChange={e => setTitle(e.target.value)} maxLength={120} minLength={3} required placeholder="Titre du direct" style={{ padding: 12, border: "1px solid #dce4ee", borderRadius: 9, font: "inherit" }}/>
         <textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={500} rows={2} placeholder="De quoi allez-vous parler ? (facultatif)" style={{ padding: 12, border: "1px solid #dce4ee", borderRadius: 9, font: "inherit", resize: "vertical" }}/>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, ...muted }}><input type="radio" checked={visibility === "public"} onChange={() => setVisibility("public")}/> Visible par tous les membres</label>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, ...muted }}><input type="radio" checked={visibility === "city"} onChange={() => setVisibility("city")}/> Visible dans ma ville ({city || "Bouaké"})</label>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, ...mutedText }}><input type="radio" checked={visibility === "public"} onChange={() => setVisibility("public")}/> Visible par tous les membres</label>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, ...mutedText }}><input type="radio" checked={visibility === "city"} onChange={() => setVisibility("city")}/> Visible dans ma ville ({city || "Bouaké"})</label>
         <div><button style={primary} disabled={busy}><Video size={17}/>{busy ? "Préparation du direct…" : "Démarrer mon Live"}</button></div>
       </form>
     </section>}
@@ -290,7 +290,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
             <strong style={{ color: "#172b45" }}>Commentaires en direct</strong>
             <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
               {messages.map(message => <div key={message.id} style={{ fontSize: 13, lineHeight: 1.45 }}><strong style={{ color: "#1a4d8f" }}>{message.author_id === userId ? "Vous" : "Membre KOUMA"}</strong><div>{message.body}</div></div>)}
-              {messages.length === 0 && <p style={muted}>Soyez le premier à commenter.</p>}
+              {messages.length === 0 && <p style={mutedText}>Soyez le premier à commenter.</p>}
               <div ref={chatEndRef}/>
             </div>
           </div>
@@ -320,13 +320,13 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><h3 style={{ margin: 0, color: "#172b45" }}>Directs en cours</h3><button onClick={() => void loadRooms()} style={secondary}>Actualiser</button></div>
       {rooms.length === 0 ? <div style={{ ...panel, textAlign: "center", color: "#64748b", padding: 30 }}><Radio size={28}/><p>Aucun direct pour le moment dans les espaces accessibles.</p><small>Vous pouvez être le premier à lancer un Live.</small></div> : rooms.map(room => <article key={room.id} style={{ ...panel, display: "flex", alignItems: "center", gap: 12 }}>
         <div style={{ width: 54, height: 54, borderRadius: 12, background: "#edf3fa", color: "#1a4d8f", display: "grid", placeItems: "center" }}><Video size={24}/></div>
-        <div style={{ flex: 1, minWidth: 0 }}><strong style={{ color: "#172b45" }}>{room.title}</strong><div style={muted}>{room.city} · {room.host_id === userId ? "Votre direct" : "Membre KOUMA"}</div>{room.description && <p style={{ ...muted, margin: "4px 0 0" }}>{room.description}</p>}</div>
+        <div style={{ flex: 1, minWidth: 0 }}><strong style={{ color: "#172b45" }}>{room.title}</strong><div style={mutedText}>{room.city} · {room.host_id === userId ? "Votre direct" : "Membre KOUMA"}</div>{room.description && <p style={{ ...mutedText, margin: "4px 0 0" }}>{room.description}</p>}</div>
         {room.host_id === userId ? <button onClick={() => void startBroadcast(room).then(() => setActiveRoom(room))} style={secondary}><Play size={15}/> Reprendre</button> : <button onClick={() => void joinBroadcast(room)} style={primary} disabled={connecting}><Play size={15}/> {connecting ? "Connexion…" : "Regarder"}</button>}
       </article>)}
     </section>}
 
     {error && <p role="alert" style={{ color: "#b42318", background: "#fff2f0", padding: 11, borderRadius: 9, margin: 0 }}>{error}</p>}
     {notice && <p role="status" style={{ color: "#1a4d8f", background: "#eef5fc", padding: 11, borderRadius: 9, margin: 0 }}>{notice}</p>}
-    <p style={muted}><ShieldCheck size={14} style={{ verticalAlign: "middle" }}/> Les directs sont soumis aux règles KOUMA. Les commentaires et demandes de parole sont enregistrés pour la modération.</p>
+    <p style={mutedText}><ShieldCheck size={14} style={{ verticalAlign: "middle" }}/> Les directs sont soumis aux règles KOUMA. Les commentaires et demandes de parole sont enregistrés pour la modération.</p>
   </section>;
 }
