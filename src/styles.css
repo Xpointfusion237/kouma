@@ -791,3 +791,54 @@ a { color: inherit; text-decoration: none; }
 .phone-input-row .auth-input { min-width: 0; }
 .phone-input-row .auth-input input { font-size: 12px; }
 @media (max-width: 420px) { .phone-input-row { grid-template-columns: 1fr; } }
+
+
+/* Profil KOUMA — identité et édition de photo compacte */
+.profile-identity-panel {
+  display:flex; align-items:center; gap:15px; padding:15px;
+  border:1px solid #e1e8f1; border-radius:14px;
+  background:linear-gradient(125deg,#f7faff,#fff 70%);
+}
+.profile-avatar-wrap { position:relative; flex:0 0 82px; width:82px; height:82px; }
+.profile-avatar-wrap .profile-avatar-preview {
+  width:82px; height:82px; border:3px solid #fff; border-radius:50%;
+  box-shadow:0 0 0 1px #d7e2ef,0 4px 14px rgba(17,45,79,.10);
+}
+.profile-avatar-edit {
+  position:absolute; right:-2px; bottom:0; width:30px; height:30px;
+  display:grid; place-items:center; border:2px solid #fff; border-radius:50%;
+  color:#fff; background:#1a4d8f; box-shadow:0 2px 7px rgba(17,45,79,.2); cursor:pointer;
+}
+.profile-avatar-edit:hover { background:#123d76; }
+.profile-avatar-edit:disabled { opacity:.55; cursor:wait; }
+.profile-avatar-popover {
+  position:absolute; z-index:30; left:55px; top:76px; width:205px; padding:5px;
+  border:1px solid #dce5ef; border-radius:11px; background:#fff;
+  box-shadow:0 12px 30px rgba(17,45,79,.18);
+}
+.profile-avatar-popover button {
+  display:flex; align-items:center; gap:9px; width:100%; padding:10px 9px;
+  border:0; border-radius:7px; color:#26364c; background:#fff;
+  font:600 11px "DM Sans",sans-serif; text-align:left; cursor:pointer;
+}
+.profile-avatar-popover button:hover { color:#1a4d8f; background:#f1f6fc; }
+.profile-identity-copy { min-width:0; display:grid; gap:4px; }
+.profile-identity-copy strong { overflow:hidden; color:#172033; font:800 15px Manrope,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
+.profile-identity-copy span { color:#1a4d8f; font-size:11px; font-weight:700; }
+.profile-identity-copy small,.profile-field-hint { color:#7b8798; font-size:10px; font-weight:500; line-height:1.45; }
+.profile-modal-form label .profile-field-hint { display:inline; margin-left:5px; }
+.profile-character-count { color:#8994a5; font-size:9px; text-align:right; }
+.profile-modal-form label.profile-privacy-option {
+  display:flex; align-items:flex-start; gap:10px; padding:12px;
+  border:1px solid #dce6f1; border-radius:10px; background:#f7faff;
+}
+.profile-privacy-option input { flex:0 0 16px; width:16px; height:16px; margin:2px 0 0; accent-color:#1a4d8f; }
+.profile-privacy-option span { display:grid; gap:4px; }
+.profile-privacy-option strong { color:#26364c; font-size:11px; }
+.profile-privacy-option small { color:#718096; font-size:10px; font-weight:400; line-height:1.5; }
+@media(max-width:520px) {
+  .profile-identity-panel { padding:12px; gap:12px; }
+  .profile-avatar-wrap,.profile-avatar-wrap .profile-avatar-preview { width:72px; height:72px; }
+  .profile-avatar-wrap { flex-basis:72px; }
+  .profile-avatar-popover { left:38px; top:66px; }
+}
