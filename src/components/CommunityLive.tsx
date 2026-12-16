@@ -276,7 +276,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
         <span style={{ width: 9, height: 9, borderRadius: 20, background: "#e34b4b" }}/><strong style={{ color: "#172b45", flex: 1 }}>{activeRoom.title}</strong><span style={muted}>{activeRoom.city}</span>
         <button onClick={endBroadcast} style={{ ...secondary, color: "#b42318", padding: "7px 10px" }} disabled={busy}><Square size={14}/> {isHost || isModerator ? "Terminer" : "Quitter"}</button>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(260px,0.9fr)" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,280px),1fr))" }}>
         <div style={{ background: "#101820", minHeight: 300, position: "relative", display: "grid", placeItems: "center" }}>
           {stream ? <video ref={videoRef} autoPlay playsInline muted={isHost || viewerMuted} controls={!isHost} style={{ width: "100%", maxHeight: 560, objectFit: "contain" }}/> : <div style={{ color: "#fff", textAlign: "center", padding: 30 }}><LoaderCircle size={30}/><p>{connecting ? "Connexion au direct…" : "Initialisation de la vidéo…"}</p></div>}
           {!isHost && <div style={{ position: "absolute", left: 12, bottom: 12 }}><button onClick={() => setViewerMuted(value => !value)} style={secondary}>{viewerMuted ? <Volume2 size={16}/> : <VolumeX size={16}/>} {viewerMuted ? "Activer le son" : "Couper le son"}</button></div>}
