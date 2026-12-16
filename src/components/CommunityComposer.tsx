@@ -8,8 +8,9 @@ type FeedPost = {
   city: string; visibility: "city" | "neighborhood"; created_at: string;
   profiles?: { display_name?: string | null; username?: string | null; avatar_path?: string | null } | null;
 };
-type FeedComment = { id: string; post_id: string; author_id: string; body: string; created_at: string; author_name?: string };
+type FeedComment = { id: string; post_id: string; author_id: string; body: string; created_at: string; parent_comment_id?: string | null; author_name?: string };
 type FeedReaction = { post_id: string; user_id: string; reaction: string };
+type CommentReaction = { comment_id: string; user_id: string; reaction: string };
 type PostReport = { id: string; post_id: string; reporter_id: string; reason: string; details: string; status: string; created_at: string };
 type Props = { userId: string; isModerator: boolean; profile: Profile | null; avatarUrl: string | null; neighborhoodId: string | null };
 
@@ -28,6 +29,10 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<FeedComment[]>([]);
   const [reactions, setReactions] = useState<FeedReaction[]>([]);
+  const [commentReactions, setCommentReactions] = useState<CommentReaction[]>([]);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyOpen, setReplyOpen] = useState<string | null>(null);
+  const [commentReactionBusy, setCommentReactionBusy] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentBusy, setCommentBusy] = useState<string | null>(null);
   const [commentDeleteBusy, setCommentDeleteBusy] = useState<string | null>(null);
@@ -63,9 +68,10 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     setPosts(rows);
     const postIds = rows.map(p => p.id);
     if (postIds.length) {
-      const [{ data: commentRows }, { data: reactionRows }] = await Promise.all([
-        supabase.from("community_post_comments").select("id,post_id,author_id,body,created_at").in("post_id", postIds).order("created_at", { ascending: true }).limit(300),
-        supabase.from("community_post_reactions").select("post_id,user_id,reaction").in("post_id", postIds)
+      const [{ data: commentRows }, { data: reactionRows }, { data: commentReactionRows }] = await Promise.all([
+        supabase.from("community_post_comments").select("id,post_id,author_id,body,created_at,parent_comment_id").in("post_id", postIds).order("created_at", { ascending: true }).limit(300),
+        supabase.from("community_post_reactions").select("post_id,user_id,reaction").in("post_id", postIds),
+        supabase.from("community_comment_reactions").select("comment_id,user_id,reaction").in("comment_id", (await supabase.from("community_post_comments").select("id").in("post_id", postIds)).data?.map((x: any) => x.id) || [])
       ]);
       const rawComments = (commentRows || []) as FeedComment[];
       const authorIds = [...new Set(rawComments.map(x => x.author_id))];
@@ -76,7 +82,8 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       }
       setComments(rawComments.map(x => ({ ...x, author_name: names[x.author_id] || "Membre KOUMA" })));
       setReactions((reactionRows || []) as FeedReaction[]);
-    } else { setComments([]); setReactions([]); }
+      setCommentReactions((commentReactionRows || []) as CommentReaction[]);
+    } else { setComments([]); setReactions([]); setCommentReactions([]); }
     const mediaEntries = await Promise.all(rows.filter(p => p.media_path).map(async p => {
       const { data: signed } = await supabase!.storage.from("kouma-posts").createSignedUrl(p.media_path!, 3600);
       return [p.id, signed?.signedUrl || ""] as const;
@@ -116,14 +123,14 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     setError(""); setFile(next);
   }
 
-  async function addComment(postId: string) {
-    const text = (commentDrafts[postId] || "").trim();
+  async function addComment(postId: string, parentCommentId?: string) {
+    const text = (parentCommentId ? replyDrafts[parentCommentId] : commentDrafts[postId] || "").trim();
     if (!supabase || !text || commentBusy) return;
     if (text.length > 1000) { setError("Un commentaire ne peut pas dépasser 1 000 caractères."); return; }
     setCommentBusy(postId); setError("");
-    const { error: commentError } = await supabase.from("community_post_comments").insert({ post_id: postId, author_id: userId, body: text });
+    const { error: commentError } = await supabase.from("community_post_comments").insert({ post_id: postId, author_id: userId, body: text, parent_comment_id: parentCommentId || null });
     if (commentError) setError("Commentaire non envoyé. Réessayez.");
-    else { setCommentDrafts(current => ({ ...current, [postId]: "" })); await load(); }
+    else { if (parentCommentId) { setReplyDrafts(current => ({ ...current, [parentCommentId]: "" })); setReplyOpen(null); } else { setCommentDrafts(current => ({ ...current, [postId]: "" })); } await load(); }
     setCommentBusy(null);
   }
 
@@ -148,6 +155,18 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       if (addError) setError("Impossible d'ajouter votre réaction.");
     }
     await load();
+  }
+
+  async function toggleCommentReaction(commentId: string) {
+    if (!supabase || commentReactionBusy) return;
+    setCommentReactionBusy(commentId);
+    const current = commentReactions.find(r => r.comment_id === commentId && r.user_id === userId);
+    const result = current
+      ? await supabase.from("community_comment_reactions").delete().eq("comment_id", commentId).eq("user_id", userId)
+      : await supabase.from("community_comment_reactions").insert({ comment_id: commentId, user_id: userId, reaction: "like" });
+    if (result.error) setError("Impossible d’enregistrer votre réaction au commentaire. Vérifiez votre connexion puis réessayez.");
+    else await load();
+    setCommentReactionBusy(null);
   }
 
   async function reportPost(postId: string) {
@@ -318,10 +337,30 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
           <span style={{ ...muted, display: "inline-flex", alignItems: "center", gap: 5 }}><MessageCircle size={16} /> {comments.filter(x => x.post_id === post.id).length} commentaire(s)</span>
         </div>
         <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-          {comments.filter(x => x.post_id === post.id).map(comment => <div key={comment.id} style={{ background: "#f5f7fa", borderRadius: 10, padding: "8px 11px" }}>
+          {comments.filter(x => x.post_id === post.id && !x.parent_comment_id).map(comment => <div key={comment.id} style={{ background: "#f5f7fa", borderRadius: 10, padding: "8px 11px" }}>
             <strong style={{ fontSize: 13, color: "#172033" }}>{comment.author_name}</strong>
             <p style={{ margin: "3px 0 0", color: "#263445", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 14 }}>{comment.body}</p>
-            {comment.author_id === userId && <button type="button" style={{ ...secondary, color: "#b91c1c", padding: "4px 8px", marginTop: 6, fontSize: 12 }} disabled={commentDeleteBusy === comment.id} onClick={() => void deleteComment(comment)}><Trash2 size={13} /> {commentDeleteBusy === comment.id ? "Suppression…" : "Supprimer"}</button>}
+            <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 6 }}>
+              <button type="button" style={{ ...secondary, padding: "4px 8px", fontSize: 12, color: commentReactions.some(r => r.comment_id === comment.id && r.user_id === userId) ? "#d13b52" : "#1a4d8f" }} disabled={commentReactionBusy === comment.id} onClick={() => void toggleCommentReaction(comment.id)}>
+                <Heart size={13} fill={commentReactions.some(r => r.comment_id === comment.id && r.user_id === userId) ? "currentColor" : "none"} /> J'aime · {commentReactions.filter(r => r.comment_id === comment.id).length}
+              </button>
+              <button type="button" style={{ ...secondary, padding: "4px 8px", fontSize: 12 }} onClick={() => setReplyOpen(replyOpen === comment.id ? null : comment.id)}><MessageCircle size={13}/> Répondre</button>
+              {comment.author_id === userId && <button type="button" style={{ ...secondary, color: "#b91c1c", padding: "4px 8px", fontSize: 12 }} disabled={commentDeleteBusy === comment.id} onClick={() => void deleteComment(comment)}><Trash2 size={13}/> Supprimer</button>}
+            </div>
+            {comments.filter(reply => reply.parent_comment_id === comment.id).map(reply => <div key={reply.id} style={{ margin: "9px 0 0 18px", padding: "8px 10px", borderLeft: "3px solid #cbd5e1", background: "#fff", borderRadius: 8 }}>
+              <strong style={{ fontSize: 12, color: "#172033" }}>{reply.author_name}</strong>
+              <p style={{ margin: "3px 0", color: "#263445", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 13 }}>{reply.body}</p>
+              <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+                <button type="button" style={{ ...secondary, padding: "4px 8px", fontSize: 11, color: commentReactions.some(r => r.comment_id === reply.id && r.user_id === userId) ? "#d13b52" : "#1a4d8f" }} disabled={commentReactionBusy === reply.id} onClick={() => void toggleCommentReaction(reply.id)}>
+                  <Heart size={12} fill={commentReactions.some(r => r.comment_id === reply.id && r.user_id === userId) ? "currentColor" : "none"}/> J'aime · {commentReactions.filter(r => r.comment_id === reply.id).length}
+                </button>
+                {reply.author_id === userId && <button type="button" style={{ ...secondary, color: "#b91c1c", padding: "4px 8px", fontSize: 11 }} disabled={commentDeleteBusy === reply.id} onClick={() => void deleteComment(reply)}><Trash2 size={12}/> Supprimer</button>}
+              </div>
+            </div>)}
+            {replyOpen === comment.id && <div style={{ display: "flex", gap: 7, margin: "8px 0 0 18px" }}>
+              <input value={replyDrafts[comment.id] || ""} onChange={e => setReplyDrafts(v => ({ ...v, [comment.id]: e.target.value.slice(0,1000) }))} placeholder="Répondre à ce commentaire…" style={{ flex: 1, minWidth: 0, border: "1px solid #dbe3ed", borderRadius: 18, padding: "8px 11px", font: "inherit" }}/>
+              <button type="button" style={primary} disabled={commentBusy === post.id || !(replyDrafts[comment.id] || "").trim()} onClick={() => void addComment(post.id, comment.id)}>{commentBusy === post.id ? <LoaderCircle size={15}/> : <Send size={15}/>}</button>
+            </div>}
           </div>)}
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input value={commentDrafts[post.id] || ""} onChange={e => setCommentDrafts(current => ({ ...current, [post.id]: e.target.value.slice(0,1000) }))} placeholder="Écrire un commentaire…" aria-label="Écrire un commentaire" style={{ flex: 1, minWidth: 0, border: "1px solid #dbe3ed", borderRadius: 20, padding: "10px 13px", font: "inherit" }} />
