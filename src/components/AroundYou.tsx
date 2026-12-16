@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import { startNativeMeshDiscovery, stopNativeMeshDiscovery, getNativeMeshDiscoveryState, onNativeMeshPeer, onNativeMeshError, type NativeMeshPeer } from "../lib/nativeMesh";
 
 type Neighborhood = { id: string; name: string };
-type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member" | "announcement" | "event"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
+type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; avatarUrl?: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member" | "announcement" | "event"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
 type Props = { neighborhoodId: string | null; compact?: boolean };
 
 const kinds = [
@@ -49,6 +49,8 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   const [meshMessage, setMeshMessage] = useState("");
   const [meshBusy, setMeshBusy] = useState(false);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [myLocationShared, setMyLocationShared] = useState(false);
+  const [locationBusy, setLocationBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
@@ -56,8 +58,12 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     setError("");
     const { data: authData } = await supabase.auth.getUser();
     const profilesRequest = authData.user
-      ? supabase.from("profiles").select("id,username,display_name,bio,city,neighborhood_id,is_verified").eq("is_discoverable", true).eq("city", "Bouaké").limit(100)
+      ? supabase.from("profiles").select("id,username,display_name,bio,city,country_code,neighborhood_id,is_verified,avatar_path,share_location,public_latitude,public_longitude,public_location_updated_at").eq("is_discoverable", true).eq("share_location", true).not("public_latitude", "is", null).not("public_longitude", "is", null).limit(1000)
       : Promise.resolve({ data: [], error: null });
+    if (authData.user) {
+      const { data: ownProfile } = await supabase.from("profiles").select("share_location").eq("id", authData.user.id).maybeSingle();
+      setMyLocationShared(Boolean(ownProfile?.share_location));
+    }
     const [shops, products, providers, alerts, mobility, solidarity, opportunities, opportunityCategories, areas, profiles, announcements, events] = await Promise.all([
       supabase.from("market_shops").select("id,name,description,neighborhood_id,location_label,public_latitude,public_longitude,created_at").eq("verification_status", "verified").eq("shop_status", "active").limit(100),
       supabase.from("market_products").select("id,name,description,price_xof,stock_status,created_at,shop:market_shops!inner(name,neighborhood_id,location_label,public_latitude,public_longitude)").eq("publication_status", "published").limit(100),
@@ -75,6 +81,12 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     if (shops.error || products.error || providers.error || alerts.error || mobility.error || solidarity.error || opportunities.error || opportunityCategories.error || areas.error || profiles.error || announcements.error || events.error) {
       setError("Certaines ressources ne sont pas accessibles. Vérifiez les droits de lecture Supabase.");
     }
+    const avatarPaths = [...new Set((profiles.data || []).map((x: any) => x.avatar_path).filter(Boolean))] as string[];
+    const avatarUrlByPath = new Map<string, string>();
+    if (avatarPaths.length) {
+      const { data: signedAvatars } = await supabase.storage.from("kouma-avatars").createSignedUrls(avatarPaths, 3600);
+      (signedAvatars || []).forEach((item: any) => { if (item.path && item.signedUrl) avatarUrlByPath.set(item.path, item.signedUrl); });
+    }
     const names = new Map((areas.data || []).map((n: any) => [n.id, n.name]));
     const categoryNames = new Map((opportunityCategories.data || []).map((category: any) => [category.id, category.name]));
     const mapped: Place[] = [
@@ -85,7 +97,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       ...(mobility.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "mobility" as const, createdAt: x.created_at, latitude: x.public_latitude, longitude: x.public_longitude })),
       ...(solidarity.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description, area: names.get(x.neighborhood_id) || x.city || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "solidarity" as const, createdAt: x.created_at, tag: `${x.post_type === "request" ? "Demande" : "Offre"} · ${x.category} · ${x.urgency === "urgent" ? "Urgent" : x.urgency === "low" ? "Faible priorité" : "Normal"}` })),
       ...(opportunities.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.description, area: x.location_label || names.get(x.neighborhood_id) || x.city || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "opportunity" as const, createdAt: x.created_at, tag: `${categoryNames.get(x.category_id) || "Opportunité"} · ${x.opportunity_type} · ${x.work_mode}${x.contract_type ? ` · ${x.contract_type}` : ""}${x.application_deadline ? ` · limite ${new Date(`${x.application_deadline}T00:00:00`).toLocaleDateString("fr-FR")}` : ""}` })),
-      ...(profiles.data || []).map((x: any) => ({ id: x.id, title: x.display_name || x.username || "Koumayeur", detail: x.bio || (x.username ? `@${x.username}` : "Membre de la communauté KOUMA"), area: names.get(x.neighborhood_id) || x.city || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "member" as const, createdAt: undefined, tag: x.is_verified ? "Profil vérifié · découverte activée" : "Profil public · découverte activée" })),
+      ...(profiles.data || []).map((x: any) => ({ id: x.id, title: x.display_name || x.username || "Koumayeur", detail: x.bio || (x.username ? `@${x.username}` : "Membre de la communauté KOUMA"), area: [x.city, x.country_code].filter(Boolean).join(" · ") || "Afrique", neighborhoodId: x.neighborhood_id, kind: "member" as const, createdAt: x.public_location_updated_at, avatarUrl: x.avatar_path ? avatarUrlByPath.get(x.avatar_path) || null : null, latitude: x.public_latitude, longitude: x.public_longitude, tag: x.is_verified ? "Profil vérifié · position partagée" : "Position partagée volontairement" })),
       ...(announcements.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: x.body, area: names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "announcement" as const, createdAt: x.created_at, tag: `Annonce communautaire · expire le ${new Date(x.expires_at).toLocaleDateString("fr-FR")}` })),
       ...(events.data || []).map((x: any) => ({ id: x.id, title: x.title, detail: `${x.description} · Lieu : ${x.venue}`, area: names.get(x.neighborhood_id) || "Bouaké", neighborhoodId: x.neighborhood_id, kind: "event" as const, createdAt: x.starts_at, tag: `Événement · ${new Date(x.starts_at).toLocaleString("fr-FR")}` }))
     ];
@@ -173,6 +185,47 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     setSelectedPlaceId(null);
   }
 
+  async function togglePublicLocation() {
+    if (locationBusy || !supabase) return;
+    setLocationBusy(true);
+    setGpsMessage("");
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData.user) throw new Error("Connectez-vous pour partager votre position.");
+      if (myLocationShared) {
+        const { error: updateError } = await supabase.from("profiles").update({
+          share_location: false,
+          public_latitude: null,
+          public_longitude: null,
+          public_location_updated_at: null
+        }).eq("id", authData.user.id);
+        if (updateError) throw updateError;
+        setMyLocationShared(false);
+        setGpsMessage("Votre position n'est plus partagée sur la carte.");
+        await load();
+        return;
+      }
+      if (!navigator.geolocation) throw new Error("La géolocalisation n'est pas disponible sur cet appareil.");
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }));
+      const { error: updateError } = await supabase.from("profiles").update({
+        share_location: true,
+        public_latitude: position.coords.latitude,
+        public_longitude: position.coords.longitude,
+        public_location_updated_at: new Date().toISOString()
+      }).eq("id", authData.user.id);
+      if (updateError) throw updateError;
+      setMyLocationShared(true);
+      setGps({ lat: position.coords.latitude, lon: position.coords.longitude });
+      setGpsMessage("Votre position GPS est maintenant visible par les membres KOUMA connectés qui consultent la carte.");
+      await load();
+    } catch (err) {
+      const geoError = err as GeolocationPositionError;
+      setGpsMessage(geoError?.code === 1 ? "Autorisation GPS refusée. Autorisez la localisation dans votre navigateur." : err instanceof Error ? err.message : "Impossible d'enregistrer votre position.");
+    } finally {
+      setLocationBusy(false);
+    }
+  }
+
   function locate() {
     setGpsMessage("");
     if (!navigator.geolocation) { setGpsMessage("La géolocalisation n'est pas disponible sur cet appareil."); return; }
@@ -186,12 +239,18 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
     );
   }
 
-  const center = gps || { lat: 7.6900, lon: -5.0300 };
-  const delta = gps ? 0.018 : 0.10;
-  const bbox = [center.lon - delta, center.lat - delta, center.lon + delta, center.lat + delta].join("%2C");
-  const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${gps ? `&marker=${center.lat}%2C${center.lon}` : ""}`;
-  const mapLink = gps ? `https://www.openstreetmap.org/?mlat=${center.lat}&mlon=${center.lon}#map=15/${center.lat}/${center.lon}` : "https://www.openstreetmap.org/#map=13/7.69/-5.03";
-  const mapPlaces = visible.filter(place => Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
+  const memberLocations = visible.filter(place => place.kind === "member" && Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
+  const mapCoordinates = [...memberLocations, ...(gps ? [{ latitude: gps.lat, longitude: gps.lon }] : [])];
+  const minLat = mapCoordinates.length ? Math.min(...mapCoordinates.map(p => p.latitude as number)) : 7.59;
+  const maxLat = mapCoordinates.length ? Math.max(...mapCoordinates.map(p => p.latitude as number)) : 7.79;
+  const minLon = mapCoordinates.length ? Math.min(...mapCoordinates.map(p => p.longitude as number)) : -5.13;
+  const maxLon = mapCoordinates.length ? Math.max(...mapCoordinates.map(p => p.longitude as number)) : -4.93;
+  const center = { lat: (minLat + maxLat) / 2, lon: (minLon + maxLon) / 2 };
+  const delta = Math.max(0.025, (maxLat - minLat) / 2 + 0.035, (maxLon - minLon) / 2 + 0.035);
+  const bbox = [minLon - 0.035, minLat - 0.035, maxLon + 0.035, maxLat + 0.035].join("%2C");
+  const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik`;
+  const mapLink = `https://www.openstreetmap.org/#map=5/${center.lat}/${center.lon}`;
+  const mapPlaces = visible.filter(place => place.kind !== "member" && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
     && (place.latitude as number) >= center.lat - delta && (place.latitude as number) <= center.lat + delta
     && (place.longitude as number) >= center.lon - delta && (place.longitude as number) <= center.lon + delta);
   const selectedPlace = visible.find(place => place.id === selectedPlaceId) || null;
@@ -245,6 +304,10 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
         <a href={mapLink} target="_blank" rel="noreferrer" style={{ ...button, textDecoration: "none" }}>Ouvrir la carte <ExternalLink size={15} /></a>
       </div>
       {gpsMessage && <p role="status" style={{ ...muted, margin: "0 0 12px" }}>{gpsMessage}</p>}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: 13, marginBottom: 14, border: "1px solid #dbe3ed", borderRadius: 10, background: "#f8fafc" }}>
+        <div><strong style={{ color: "#172033", fontSize: 13 }}>Votre présence sur la carte africaine</strong><p style={{ ...muted, margin: "4px 0 0" }}>Votre position GPS n'est publiée que si vous l'activez. Vous pouvez arrêter le partage à tout moment.</p></div>
+        <button type="button" style={{ ...button, background: myLocationShared ? "#fff7ed" : "#1a4d8f", color: myLocationShared ? "#9a3412" : "#fff", borderColor: myLocationShared ? "#fed7aa" : "#1a4d8f" }} onClick={() => void togglePublicLocation()} disabled={locationBusy}>{locationBusy ? "Mise à jour…" : myLocationShared ? "Arrêter le partage GPS" : "Partager ma position GPS"}</button>
+      </div>
 
       <div style={{ margin: "0 0 16px", padding: 14, border: "1px solid #dbe3ed", borderRadius: 10, background: "#f8fafc" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
@@ -259,15 +322,15 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
 
       <div className="kouma-live-map">
         <iframe title="Carte OpenStreetMap des activités KOUMA à Bouaké" src={mapUrl} loading="lazy" />
-        <div className="kouma-map-label"><MapPin size={14} /> ACTIVITÉS KOUMA · BOUAKÉ</div>
-        {mapPlaces.map(place => {
+        <div className="kouma-map-label"><MapPin size={14} /> KOUMAYEURS · AFRIQUE</div>
+        {[...mapPlaces, ...memberLocations].map(place => {
           const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
-          return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={markerPosition(place)} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={place.title}><Icon size={15} /></button>;
+          return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={markerPosition(place)} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={place.title}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
         })}
         {selectedPlace && <div className="kouma-map-popup"><button type="button" aria-label="Fermer" onClick={() => setSelectedPlaceId(null)}>×</button><strong>{selectedPlace.title}</strong><span>{selectedPlace.detail}</span><small><MapPin size={12} /> {selectedPlace.area}</small></div>}
         {gps && <span className="kouma-map-you" title="Votre position" style={{ left: "50%", top: "50%" }}>Vous</span>}
-        {!loading && mapPlaces.length === 0 && <div className="kouma-map-empty">Les repères apparaîtront ici dès que les activités disposeront d’une position publique vérifiée.</div>}
-        <div className="kouma-map-count">{mapPlaces.length} repère(s) géolocalisé(s)</div>
+        {!loading && mapPlaces.length === 0 && memberLocations.length === 0 && <div className="kouma-map-empty">Aucun Koumayeur ne partage encore sa position GPS. Les membres apparaîtront ici lorsqu’ils activeront le partage.</div>}
+        <div className="kouma-map-count">{memberLocations.length} Koumayeur(s) géolocalisé(s) · {mapPlaces.length} autre(s) repère(s)</div>
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 7, margin: "18px 0 12px" }}>
@@ -279,7 +342,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{places.length} ressource(s) disponible(s)</span>
+        <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{places.length} ressource(s) disponible(s)</span><span style={{ ...muted, background: "#eaf2fb", padding: "5px 9px", borderRadius: 20 }}>{memberLocations.length} Koumayeur(s) sur la carte</span>
         <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{neighborhoods.length} quartier(s) vérifié(s)</span>
       </div>
 
