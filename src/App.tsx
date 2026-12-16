@@ -96,6 +96,9 @@ export default function App() {
   const [profileBio, setProfileBio] = useState("");
   const [profileCity, setProfileCity] = useState("");
   const [profileCountryCode, setProfileCountryCode] = useState("CI");
+  const [profileWebsite, setProfileWebsite] = useState("");
+  const [profileDiscoverable, setProfileDiscoverable] = useState(true);
+  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [canManageNeighborhoods, setCanManageNeighborhoods] = useState(false);
   const [isTrustStaff, setIsTrustStaff] = useState(false);
@@ -150,7 +153,7 @@ export default function App() {
     let active = true;
     setProfileLoading(true);
     client.from("profiles")
-      .select("id, username, display_name, bio, avatar_path, city, country_code, neighborhood_id")
+      .select("id, username, display_name, bio, avatar_path, city, country_code, website, is_discoverable, neighborhood_id")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(async ({ data, error: profileLoadError }) => {
@@ -169,6 +172,8 @@ export default function App() {
           setProfileBio(data?.bio || "");
           setProfileCity(data?.city || "");
           setProfileCountryCode(data?.country_code || "CI");
+          setProfileWebsite(data?.website || "");
+          setProfileDiscoverable(data?.is_discoverable ?? true);
           setProfileError("");
         }
         setProfileLoading(false);
@@ -329,10 +334,11 @@ export default function App() {
       .update({
         username, display_name: name, bio: profileBio.trim(),
         city: profileCity.trim() || profile?.city || "Bouaké", country_code: profileCountryCode,
+        website: profileWebsite.trim() || null, is_discoverable: profileDiscoverable,
         updated_at: new Date().toISOString()
       })
       .eq("id", session.user.id)
-      .select("id, username, display_name, bio, city, country_code, neighborhood_id")
+      .select("id, username, display_name, bio, city, country_code, website, is_discoverable, neighborhood_id")
       .single();
     if (saveError) {
       setProfileError(saveError.code === "23505"
@@ -702,18 +708,18 @@ export default function App() {
           <section className="kouma-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
             <div className="kouma-modal-header"><div><span>ESPACE PERSONNEL</span><h2 id="profile-modal-title">Modifier mon profil</h2></div><button type="button" className="kouma-modal-close" onClick={() => setShowProfileModal(false)} aria-label="Fermer"><X size={19} /></button></div>
             <form className="profile-modal-form" onSubmit={async event => { const saved = await handleProfileSave(event); if (saved) setShowProfileModal(false); }}>
-            <div className="profile-avatar-editor">
-              <div className="profile-avatar-preview">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Photo de profil" /> : <UserRound size={34} />}</div>
-              <div className="profile-avatar-actions">
-                <strong>Photo de profil</strong>
-                <div>
-                  <button type="button" className="modal-secondary" onClick={() => galleryInputRef.current?.click()} disabled={avatarUploading}><ImageIcon size={15} /> Galerie</button>
-                  <button type="button" className="modal-secondary" onClick={() => cameraInputRef.current?.click()} disabled={avatarUploading}><Camera size={15} /> Appareil photo</button>
-                </div>
-                <small>{avatarUploading ? "Envoi de la photo…" : "JPG, PNG ou WEBP · 5 Mo maximum"}</small>
-                <input ref={galleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => { void handleAvatarUpload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
-                <input ref={cameraInputRef} type="file" accept="image/*" capture="user" hidden onChange={event => { void handleAvatarUpload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+            <div className="profile-identity-panel">
+              <div className="profile-avatar-wrap">
+                <div className="profile-avatar-preview">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Photo de profil" /> : <UserRound size={38} />}</div>
+                <button type="button" className="profile-avatar-edit" aria-label="Modifier la photo de profil" aria-expanded={avatarMenuOpen} onClick={() => setAvatarMenuOpen(value => !value)} disabled={avatarUploading}><Camera size={16} /></button>
+                {avatarMenuOpen && <div className="profile-avatar-popover" role="menu">
+                  <button type="button" role="menuitem" onClick={() => { setAvatarMenuOpen(false); galleryInputRef.current?.click(); }}><ImageIcon size={16} /> Choisir dans la galerie</button>
+                  <button type="button" role="menuitem" onClick={() => { setAvatarMenuOpen(false); cameraInputRef.current?.click(); }}><Camera size={16} /> Prendre une photo</button>
+                </div>}
               </div>
+              <div className="profile-identity-copy"><strong>{profileName || "Votre nom"}</strong><span>@{profileUsername || "identifiant"}</span><small>{avatarUploading ? "Mise à jour de la photo…" : "Touchez le petit appareil pour changer votre photo."}</small></div>
+              <input ref={galleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => { void handleAvatarUpload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+              <input ref={cameraInputRef} type="file" accept="image/*" capture="user" hidden onChange={event => { void handleAvatarUpload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
             </div>
 
               <label>Nom affiché<input value={profileName} onChange={event => setProfileName(event.target.value)} minLength={1} maxLength={80} required /></label>
@@ -724,7 +730,9 @@ export default function App() {
                 </select>
               </label>
               <label>Ville<input value={profileCity} onChange={event => setProfileCity(event.target.value)} maxLength={100} placeholder="Votre ville" /></label>
-              <label>Présentation<textarea value={profileBio} onChange={event => setProfileBio(event.target.value)} maxLength={500} rows={4} /></label>
+              <label>Site web ou lien professionnel <span className="profile-field-hint">Facultatif</span><input type="url" value={profileWebsite} onChange={event => setProfileWebsite(event.target.value)} maxLength={255} placeholder="https://votre-site.com" /></label>
+              <label>Présentation<textarea value={profileBio} onChange={event => setProfileBio(event.target.value)} maxLength={500} rows={4} placeholder="Parlez de vous, de vos activités ou de vos centres d’intérêt…" /><small className="profile-character-count">{profileBio.length}/500 caractères</small></label>
+              <label className="profile-privacy-option"><input type="checkbox" checked={profileDiscoverable} onChange={event => setProfileDiscoverable(event.target.checked)} /><span><strong>Apparaître dans l’annuaire KOUMA</strong><small>Les autres membres pourront trouver votre profil. Vos coordonnées privées restent protégées.</small></span></label>
               {profileError && <p className="auth-message error" role="alert">{profileError}</p>}
               <div className="kouma-modal-actions"><button type="button" className="modal-secondary" onClick={() => setShowProfileModal(false)}>Annuler</button><button type="submit" className="modal-primary" disabled={profileSaving}>{profileSaving ? "Enregistrement…" : "Enregistrer"}</button></div>
             </form>
