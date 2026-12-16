@@ -40,8 +40,22 @@ const AFRICAN_REFERENCE_POINTS: Record<string, { lat: number; lon: number }> = {
   TN:{lat:36.81,lon:10.18},UG:{lat:0.35,lon:32.58},ZM:{lat:-15.39,lon:28.32},ZW:{lat:-17.83,lon:31.05}
 };
 const CITY_REFERENCE_POINTS: Record<string, { lat: number; lon: number }> = {
-  "bouake":{lat:7.69,lon:-5.03},"bouaké":{lat:7.69,lon:-5.03},
-  "abidjan":{lat:5.36,lon:-4.01},"yamoussoukro":{lat:6.82,lon:-5.28}
+  "bouake":{lat:7.69,lon:-5.03},"bouaké":{lat:7.69,lon:-5.03},"abidjan":{lat:5.36,lon:-4.01},"yamoussoukro":{lat:6.82,lon:-5.28},
+  "alger":{lat:36.75,lon:3.04},"algiers":{lat:36.75,lon:3.04},"luanda":{lat:-8.84,lon:13.23},"porto-novo":{lat:6.50,lon:2.63},
+  "gaborone":{lat:-24.65,lon:25.91},"ouagadougou":{lat:12.37,lon:-1.52},"gitega":{lat:-3.43,lon:29.93},"praia":{lat:14.93,lon:-23.51},
+  "yaounde":{lat:3.87,lon:11.52},"yaoundé":{lat:3.87,lon:11.52},"bangui":{lat:4.36,lon:18.56},"n'djamena":{lat:12.13,lon:15.05},
+  "moroni":{lat:-11.70,lon:43.26},"brazzaville":{lat:-4.27,lon:15.28},"kinshasa":{lat:-4.32,lon:15.31},"djibouti":{lat:11.59,lon:43.15},
+  "cairo":{lat:30.04,lon:31.24},"le caire":{lat:30.04,lon:31.24},"malabo":{lat:3.75,lon:8.78},"asmara":{lat:15.33,lon:38.93},
+  "mbabane":{lat:-26.32,lon:31.14},"addis ababa":{lat:9.03,lon:38.74},"addis-abeba":{lat:9.03,lon:38.74},"libreville":{lat:0.39,lon:9.45},
+  "banjul":{lat:13.45,lon:-16.58},"accra":{lat:5.56,lon:-0.20},"conakry":{lat:9.64,lon:-13.58},"bissau":{lat:11.86,lon:-15.60},
+  "nairobi":{lat:-1.29,lon:36.82},"maseru":{lat:-29.31,lon:27.48},"monrovia":{lat:6.30,lon:-10.80},"tripoli":{lat:32.89,lon:13.19},
+  "antananarivo":{lat:-18.91,lon:47.52},"lilongwe":{lat:-13.96,lon:33.79},"bamako":{lat:12.64,lon:-8.00},"nouakchott":{lat:18.07,lon:-15.96},
+  "port louis":{lat:-20.16,lon:57.50},"rabat":{lat:34.02,lon:-6.84},"maputo":{lat:-25.97,lon:32.58},"windhoek":{lat:-22.56,lon:17.08},
+  "niamey":{lat:13.51,lon:2.12},"abuja":{lat:9.06,lon:7.49},"kigali":{lat:-1.94,lon:30.06},"sao tome":{lat:0.34,lon:6.73},
+  "são tomé":{lat:0.34,lon:6.73},"dakar":{lat:14.72,lon:-17.47},"victoria":{lat:-4.62,lon:55.45},"freetown":{lat:8.48,lon:-13.23},
+  "mogadiscio":{lat:2.05,lon:45.32},"mogadishu":{lat:2.05,lon:45.32},"pretoria":{lat:-25.75,lon:28.19},"juba":{lat:4.85,lon:31.58},
+  "khartoum":{lat:15.50,lon:32.56},"dodoma":{lat:-6.16,lon:35.75},"lome":{lat:6.13,lon:1.22},"lomé":{lat:6.13,lon:1.22},
+  "tunis":{lat:36.81,lon:10.18},"kampala":{lat:0.35,lon:32.58},"lusaka":{lat:-15.39,lon:28.32},"harare":{lat:-17.83,lon:31.05}
 };
 function approximateMemberLocation(city: string | null, countryCode: string | null) {
   const normalizedCity = (city || "").trim().toLocaleLowerCase("fr");
@@ -420,7 +434,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
           const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
           return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 15}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 15}px` : undefined }} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={place.title}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
         })}
-        {selectedPlace && <div className="kouma-map-popup"><button type="button" aria-label="Fermer" onClick={() => setSelectedPlaceId(null)}>×</button><strong>{selectedPlace.title}</strong><span>{selectedPlace.detail}</span><small><MapPin size={12} /> {selectedPlace.area}</small></div>}
+        {selectedPlace && <div className="kouma-map-popup"><button type="button" aria-label="Fermer" onClick={() => setSelectedPlaceId(null)}>×</button><strong>{selectedPlace.title}</strong><span>{selectedPlace.detail}</span><small><MapPin size={12} /> {selectedPlace.area}</small>{selectedPlace.tag && <small>{selectedPlace.tag}</small>}{gps && distanceKm(gps, selectedPlace) !== null && <small style={{ color: "#1a4d8f", fontWeight: 800 }}>{distanceKm(gps, selectedPlace)!.toFixed(1).replace(".", ",")} km {selectedPlace.tag?.includes("approximative") ? "environ de vous" : "de vous"}</small>}</div>}
         {gps && <span className="kouma-map-you" title="Votre position" style={markerPosition({ latitude: gps.lat, longitude: gps.lon } as Place)}>Vous</span>}
         {!loading && mapPlaces.length === 0 && memberLocations.length === 0 && <div className="kouma-map-empty">Aucun Koumayeur ne partage encore sa position GPS. Les membres apparaîtront ici lorsqu’ils activeront le partage.</div>}
         <div className="kouma-map-count">{memberLocations.length} Koumayeur(s) géolocalisé(s) · {mapPlaces.length} autre(s) repère(s)</div>
