@@ -10,7 +10,7 @@ type AlertItem = {
   expires_at: string; created_at: string;
 };
 type FeedbackItem = { alert_id: string; feedback_type: string };
-type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean };
+type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean; city?: string | null };
 
 const panel = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 20 };
 const field = { width: "100%", minWidth: 0, minHeight: 43, padding: "10px 12px", border: "1px solid #d7dee8", borderRadius: 8, color: "#172033", background: "#fff", font: "inherit" };
@@ -29,7 +29,8 @@ const statusLabel = (value: string) => ({ open: "En cours", being_handled: "Pris
 const severityLabel = (value: string) => ({ low: "Faible", moderate: "Modérée", high: "Élevée", critical: "Critique" }[value] || value);
 const verificationLabel = (value: string) => value === "officially_confirmed" ? "Confirmation officielle" : value === "community_confirmed" ? "Confirmée par la communauté" : "Non vérifiée";
 
-export default function CommunityAlerts({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
+export default function CommunityAlerts({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {
+  const city = profileCity?.trim() || "Bouaké";
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [myFeedback, setMyFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
