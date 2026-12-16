@@ -22,6 +22,7 @@ import NotificationsHub from "./components/NotificationsHub";
 import TrendingNow from "./components/TrendingNow";
 import CommunityComposer from "./components/CommunityComposer";
 import MemberDirectory from "./components/MemberDirectory";
+import { getNativeMeshDiscoveryState, onNativeMeshPeer, startNativeMeshDiscovery, stopNativeMeshDiscovery } from "./lib/nativeMesh";
 
 
 
@@ -37,6 +38,134 @@ const KOUMA_VIEWS = new Set([
 function getSafeView() {
   const requestedView = window.location.hash.replace(/^#/, "");
   return KOUMA_VIEWS.has(requestedView) ? requestedView : "accueil";
+}
+
+function HomeRightRail({ userId, neighborhoodId, onNavigate }: { userId: string; neighborhoodId: string | null; onNavigate: (view: string) => void }) {
+  const [events, setEvents] = useState<Array<{id:string;title:string;venue:string;starts_at:string}>>([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventResponses, setEventResponses] = useState<Record<string, string>>({});
+  const [eventMessage, setEventMessage] = useState("");
+  const [savingEvent, setSavingEvent] = useState<string | null>(null);
+  const [meshState, setMeshState] = useState<"starting"|"running"|"stopped">("stopped");
+  const [peers, setPeers] = useState<Record<string, number>>({});
+  const [meshMessage, setMeshMessage] = useState("");
+  const nativeAvailable = typeof window !== "undefined" && Boolean(window.koumaNative);
+
+  useEffect(() => {
+    let active = true;
+    const client = supabase;
+    if (!client) { setEventsLoading(false); return; }
+    async function loadEvents() {
+      const { data, error: loadError } = await client!
+        .from("community_events")
+        .select("id,title,venue,starts_at,neighborhood_id,visibility")
+        .eq("city", "Bouaké")
+        .eq("status", "published")
+        .gt("ends_at", new Date().toISOString())
+        .order("starts_at", { ascending: true })
+        .limit(12);
+      if (!active) return;
+      if (loadError) {
+        setEventMessage("Impossible de charger les événements pour le moment.");
+        setEventsLoading(false);
+        return;
+      }
+      const visible = (data || []).filter(event =>
+        event.visibility === "city" || (neighborhoodId && event.neighborhood_id === neighborhoodId)
+      ).slice(0, 3);
+      setEvents(visible);
+      if (visible.length) {
+        const { data: responses } = await client!
+          .from("community_event_rsvps")
+          .select("event_id,response")
+          .eq("user_id", userId)
+          .in("event_id", visible.map(event => event.id));
+        if (!active) return;
+        setEventResponses(Object.fromEntries((responses || []).map(item => [item.event_id, item.response])));
+      }
+      setEventsLoading(false);
+    }
+    void loadEvents();
+    return () => { active = false; };
+  }, [neighborhoodId, userId]);
+
+  useEffect(() => {
+    if (!nativeAvailable) return;
+    let active = true;
+    void getNativeMeshDiscoveryState().then(state => { if (active) setMeshState(state); }).catch(() => {});
+    const unsubscribe = onNativeMeshPeer(peer => {
+      if (active) setPeers(current => ({ ...current, [peer.nonce]: peer.rssi }));
+    });
+    return () => { active = false; unsubscribe(); };
+  }, [nativeAvailable]);
+
+  async function respondToEvent(eventId: string, response: "going" | "interested") {
+    const client = supabase;
+    if (!client || savingEvent) return;
+    setSavingEvent(eventId);
+    setEventMessage("");
+    try {
+      const { error: saveError } = await client!
+        .from("community_event_rsvps")
+        .upsert(
+          { event_id: eventId, user_id: userId, response },
+          { onConflict: "event_id,user_id" }
+        );
+      if (saveError) throw saveError;
+      setEventResponses(current => ({ ...current, [eventId]: response }));
+    } catch {
+      setEventMessage("Votre réponse n’a pas pu être enregistrée. Réessayez.");
+    } finally {
+      setSavingEvent(null);
+    }
+  }
+
+  async function toggleMesh() {
+    setMeshMessage("");
+    try {
+      if (meshState === "running") {
+        setMeshState(await stopNativeMeshDiscovery());
+        setPeers({});
+      } else {
+        setMeshState(await startNativeMeshDiscovery());
+      }
+    } catch (error) {
+      setMeshMessage(error instanceof Error ? error.message : "Service Mesh indisponible.");
+    }
+  }
+
+  return (
+    <aside className="home-right-rail" aria-label="Découvrir KOUMA">
+      <section className="rail-panel rail-events">
+        <div className="rail-panel-heading"><div><span className="rail-kicker">VIE LOCALE</span><h2>Événements à venir</h2></div><CalendarDays size={19}/></div>
+        {eventsLoading ? <p className="rail-empty">Chargement des événements…</p> : events.length ? (
+          <div className="rail-event-list">{events.map(event => (
+            <article className="rail-event" key={event.id}>
+              <time dateTime={event.starts_at}>{new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"short"}).format(new Date(event.starts_at))}</time>
+              <div className="rail-event-content"><strong>{event.title}</strong><span><MapPin size={12}/>{event.venue || "Bouaké"}</span><div className="rail-event-actions"><button type="button" disabled={savingEvent === event.id} className={eventResponses[event.id] === "going" ? "is-selected" : ""} onClick={() => void respondToEvent(event.id, "going")}>{eventResponses[event.id] === "going" ? "Je participe ✓" : "Participer"}</button><button type="button" disabled={savingEvent === event.id} className={eventResponses[event.id] === "interested" ? "is-selected" : ""} onClick={() => void respondToEvent(event.id, "interested")}>{eventResponses[event.id] === "interested" ? "Intéressé ✓" : "Intéressé"}</button></div></div>
+            </article>
+          ))}</div>
+        ) : <p className="rail-empty">Aucun événement publié à venir pour le moment.</p>}\n        {eventMessage && <p className="rail-message" role="status">{eventMessage}</p>}
+        <button className="rail-link" type="button" onClick={() => onNavigate("annonces-evenements")}>Tous les événements <ArrowRight size={14}/></button>
+      </section>
+
+      <section className="rail-panel rail-mesh">
+        <div className="rail-panel-heading"><div><span className="rail-kicker">PROXIMITÉ SANS INTERNET</span><h2>Réseau Mesh</h2></div><Radio size={19}/></div>
+        <p>Les téléphones proches peuvent se détecter directement par Bluetooth dans l’application Android.</p>
+        <div className="rail-mesh-status"><i className={meshState === "running" ? "is-live" : ""}/><strong>{nativeAvailable ? (meshState === "running" ? "Détection active" : "Détection arrêtée") : "Application Android requise"}</strong><span>{Object.keys(peers).length} appareil(s)</span></div>
+        {nativeAvailable && <button className="rail-action" type="button" onClick={() => void toggleMesh()}>{meshState === "running" ? "Arrêter la détection" : "Activer la détection"}</button>}
+        {meshMessage && <p className="rail-message" role="status">{meshMessage}</p>}
+        <small>La détection Bluetooth ne signifie pas encore que les messages peuvent être relayés hors ligne.</small>
+        <button className="rail-link" type="button" onClick={() => onNavigate("mesh")}>Espace Mesh <ArrowRight size={14}/></button>
+      </section>
+
+      <section className="rail-panel rail-ai">
+        <div className="rail-panel-heading"><div><span className="rail-kicker">ASSISTANCE INTELLIGENTE</span><h2>KOUMA AI</h2></div><Activity size={19}/></div>
+        <p>L’assistant local est en cours de construction. Il ne donnera pas de réponses inventées ni de fausses informations sur les services de Bouaké.</p>
+        <button className="rail-link" type="button" onClick={() => onNavigate("kouma-ai")}>Découvrir KOUMA AI <ArrowRight size={14}/></button>
+      </section>
+    </aside>
+  );
 }
 
 export default function App() {
@@ -571,6 +700,7 @@ export default function App() {
               <aside className="home-context-column" aria-label="À découvrir">
                 <AroundYou neighborhoodId={profile.neighborhood_id || null} compact />
                 <NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} />
+                <HomeRightRail userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} onNavigate={navigateToView} />
               </aside>
             </div>
           </>}

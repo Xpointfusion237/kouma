@@ -8,7 +8,7 @@ type NativeMeshState = "starting" | "running" | "stopped";
 type NativeBridgeResponse = {
   id: string;
   ok: boolean;
-  result?: { state?: NativeMeshState };
+  result?: { state?: NativeMeshState; [key: string]: unknown };
   error?: string;
 };
 
@@ -49,7 +49,7 @@ function installResponseListener(): void {
   listenerInstalled = true;
 }
 
-function sendCommand(command: "meshStart" | "meshStop" | "meshStatus"): Promise<NativeBridgeResponse> {
+export function sendNativeBridgeCommand(command: string, payload: Record<string, unknown> = {}): Promise<NativeBridgeResponse> {
   if (!window.koumaNative) {
     return Promise.reject(new Error("La découverte Mesh Bluetooth est disponible uniquement dans l’application Android KOUMA."));
   }
@@ -65,13 +65,17 @@ function sendCommand(command: "meshStart" | "meshStop" | "meshStatus"): Promise<
 
     pending.set(id, { resolve, reject, timeout });
     try {
-      window.koumaNative?.postMessage(JSON.stringify({ id, command }));
+      window.koumaNative?.postMessage(JSON.stringify({ ...payload, id, command }));
     } catch {
       window.clearTimeout(timeout);
       pending.delete(id);
       reject(new Error("Impossible de communiquer avec le service Android KOUMA."));
     }
   });
+}
+
+function sendCommand(command: "meshStart" | "meshStop" | "meshStatus"): Promise<NativeBridgeResponse> {
+  return sendNativeBridgeCommand(command);
 }
 
 export async function startNativeMeshDiscovery(): Promise<NativeMeshState> {
