@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Radio, Video, VideoOff, Mic, MicOff, Send, Heart, Hand, Users, X, ShieldCheck, Play, Square, LoaderCircle } from "lucide-react";
+import { Camera, Radio, Video, VideoOff, Mic, MicOff, Send, Heart, Hand, Users, ShieldCheck, Play, Square, LoaderCircle, Volume2, VolumeX } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type LiveRoom = {
@@ -41,6 +41,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   const [connecting, setConnecting] = useState(false);
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
+  const [viewerMuted, setViewerMuted] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -136,6 +137,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       pc?.close(); pcRef.current = null;
       localStream?.getTracks().forEach(track => track.stop());
       setStream(null);
+      try { await invoke({ action: "end", roomId: room.id }); } catch { /* le direct est déjà indisponible */ }
       setError(err instanceof Error ? err.message : "Impossible de démarrer le direct.");
     } finally { setBusy(false); }
   }
@@ -230,7 +232,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     if (!activeRoom) return;
     setBusy(true);
     try {
-      if (isHostRef.current) await invoke({ action: "end", roomId: activeRoom.id });
+      if (isHostRef.current || isModerator) await invoke({ action: "end", roomId: activeRoom.id });
       pcRef.current?.close(); pcRef.current = null;
       stream?.getTracks().forEach(track => track.stop());
       setStream(null); setActiveRoom(null); setMessages([]); setRequests([]);
@@ -272,11 +274,12 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     {activeRoom && <section style={{ ...panel, padding: 0, overflow: "hidden" }}>
       <div style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 9, borderBottom: "1px solid #e7edf4" }}>
         <span style={{ width: 9, height: 9, borderRadius: 20, background: "#e34b4b" }}/><strong style={{ color: "#172b45", flex: 1 }}>{activeRoom.title}</strong><span style={muted}>{activeRoom.city}</span>
-        <button onClick={endBroadcast} style={{ ...secondary, color: "#b42318", padding: "7px 10px" }} disabled={busy}><Square size={14}/> Terminer</button>
+        <button onClick={endBroadcast} style={{ ...secondary, color: "#b42318", padding: "7px 10px" }} disabled={busy}><Square size={14}/> {isHost || isModerator ? "Terminer" : "Quitter"}</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(260px,0.9fr)" }}>
         <div style={{ background: "#101820", minHeight: 300, position: "relative", display: "grid", placeItems: "center" }}>
-          {stream ? <video ref={videoRef} autoPlay playsInline muted={isHost} controls={!isHost} style={{ width: "100%", maxHeight: 560, objectFit: "contain" }}/> : <div style={{ color: "#fff", textAlign: "center", padding: 30 }}><LoaderCircle size={30}/><p>{connecting ? "Connexion au direct…" : "Initialisation de la vidéo…"}</p></div>}
+          {stream ? <video ref={videoRef} autoPlay playsInline muted={isHost || viewerMuted} controls={!isHost} style={{ width: "100%", maxHeight: 560, objectFit: "contain" }}/> : <div style={{ color: "#fff", textAlign: "center", padding: 30 }}><LoaderCircle size={30}/><p>{connecting ? "Connexion au direct…" : "Initialisation de la vidéo…"}</p></div>}
+          {!isHost && <div style={{ position: "absolute", left: 12, bottom: 12 }}><button onClick={() => setViewerMuted(value => !value)} style={secondary}>{viewerMuted ? <Volume2 size={16}/> : <VolumeX size={16}/>} {viewerMuted ? "Activer le son" : "Couper le son"}</button></div>}
           {isHost && <div style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 8 }}>
             <button onClick={toggleMic} style={secondary}>{muted ? <MicOff size={16}/> : <Mic size={16}/>} {muted ? "Activer le micro" : "Couper le micro"}</button>
             <button onClick={toggleCamera} style={secondary}>{cameraOff ? <VideoOff size={16}/> : <Camera size={16}/>} {cameraOff ? "Activer caméra" : "Couper caméra"}</button>
