@@ -90,7 +90,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       client.from("solidarity_posts").select("id,title,description,city,neighborhood_id,post_type,category,urgency,created_at").in("status", ["open", "in_progress"]).order("created_at", { ascending: false }).limit(100),
       client.from("opportunities").select("id,title,description,city,neighborhood_id,location_label,opportunity_type,category_id,work_mode,contract_type,application_deadline,created_at").eq("status", "published").eq("moderation_status", "approved").or(`application_deadline.is.null,application_deadline.gte.${new Date().toISOString().slice(0,10)}`).order("published_at", { ascending: false }).limit(100),
       client.from("opportunity_categories").select("id,name").eq("is_active", true),
-      client.from("neighborhoods").select("id,name").eq("status", "verified").order("name"),
+      client.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name"),
       profilesRequest,
       client.from("community_announcements").select("id,title,body,neighborhood_id,visibility,expires_at,created_at").eq("status", "published").gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100),
       client.from("community_events").select("id,title,description,venue,neighborhood_id,visibility,starts_at,ends_at").eq("status", "published").gt("ends_at", new Date().toISOString()).order("starts_at", { ascending: true }).limit(100)
