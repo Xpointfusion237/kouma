@@ -14,7 +14,7 @@ type Props = { userId: string; city: string; isModerator: boolean };
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #dce4ee", borderRadius: 16, padding: 16 };
 const primary: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, border: 0, borderRadius: 10, padding: "11px 15px", background: "#1a4d8f", color: "#fff", fontWeight: 700, cursor: "pointer" };
 const secondary: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, border: "1px solid #dce4ee", borderRadius: 10, padding: "10px 13px", background: "#fff", color: "#1a4d8f", fontWeight: 650, cursor: "pointer" };
-const muted: React.CSSProperties = { color: "#64748b", fontSize: 13 };
+const mutedText: React.CSSProperties = { color: "#64748b", fontSize: 13 };
 
 async function waitForIce(pc: RTCPeerConnection) {
   if (pc.iceGatheringState === "complete") return;
@@ -121,7 +121,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       await waitForIce(pc);
-      const session = await invoke({ action: "publisher-session", roomId: room.id });
+      await invoke({ action: "publisher-session", roomId: room.id });
       const tracks = pc.getTransceivers().filter(t => t.mid !== null).map(t => ({
         mid: t.mid,
         trackName: t.sender.track?.kind === "audio" ? "microphone" : "camera"
@@ -255,7 +255,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
 
   return <section style={{ display: "grid", gap: 18 }}>
     <section style={{ ...panel, background: "linear-gradient(120deg,#f4f7fb,#fff)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#1a4d8f" }}><Radio size={22}/><strong>KOUMA LIVE</strong><span style={{ ...muted, marginLeft: "auto" }}>DIRECT VIDÉO COMMUNAUTAIRE</span></div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#1a4d8f" }}><Radio size={22}/><strong>KOUMA LIVE</strong><span style={{ ...mutedText, marginLeft: "auto" }}>DIRECT VIDÉO COMMUNAUTAIRE</span></div>
       <h2 style={{ margin: "12px 0 6px", color: "#172b45" }}>Diffusez ce qui se passe autour de vous.</h2>
       <p style={{ ...muted, lineHeight: 1.6, margin: 0 }}>Partagez un événement, une initiative ou un moment de votre ville. Les membres peuvent regarder, commenter, réagir et demander la parole.</p>
     </section>
@@ -273,7 +273,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
 
     {activeRoom && <section style={{ ...panel, padding: 0, overflow: "hidden" }}>
       <div style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 9, borderBottom: "1px solid #e7edf4" }}>
-        <span style={{ width: 9, height: 9, borderRadius: 20, background: "#e34b4b" }}/><strong style={{ color: "#172b45", flex: 1 }}>{activeRoom.title}</strong><span style={muted}>{activeRoom.city}</span>
+        <span style={{ width: 9, height: 9, borderRadius: 20, background: "#e34b4b" }}/><strong style={{ color: "#172b45", flex: 1 }}>{activeRoom.title}</strong><span style={mutedText}>{activeRoom.city}</span>
         <button onClick={endBroadcast} style={{ ...secondary, color: "#b42318", padding: "7px 10px" }} disabled={busy}><Square size={14}/> {isHost || isModerator ? "Terminer" : "Quitter"}</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,280px),1fr))" }}>
