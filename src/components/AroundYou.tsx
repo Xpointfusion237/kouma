@@ -4,7 +4,7 @@ import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertT
 import { supabase } from "../lib/supabase";
 import { startNativeMeshDiscovery, stopNativeMeshDiscovery, getNativeMeshDiscoveryState, onNativeMeshPeer, onNativeMeshError, type NativeMeshPeer } from "../lib/nativeMesh";
 
-type Neighborhood = { id: string; name: string };
+type Neighborhood = { id: string; name: string; city: string; country_code: string };
 type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; avatarUrl?: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member" | "announcement" | "event"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
 type Props = { neighborhoodId: string | null; compact?: boolean };
 
@@ -124,7 +124,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       client.from("solidarity_posts").select("id,title,description,city,neighborhood_id,post_type,category,urgency,created_at").in("status", ["open", "in_progress"]).order("created_at", { ascending: false }).limit(100),
       client.from("opportunities").select("id,title,description,city,neighborhood_id,location_label,opportunity_type,category_id,work_mode,contract_type,application_deadline,created_at").eq("status", "published").eq("moderation_status", "approved").or(`application_deadline.is.null,application_deadline.gte.${new Date().toISOString().slice(0,10)}`).order("published_at", { ascending: false }).limit(100),
       client.from("opportunity_categories").select("id,name").eq("is_active", true),
-      client.from("neighborhoods").select("id,name").eq("city", "Bouaké").eq("status", "verified").order("name"),
+      client.from("neighborhoods").select("id,name,city,country_code").eq("status", "verified").order("city").order("name"),
       profilesRequest,
       client.from("community_announcements").select("id,title,body,city,neighborhood_id,visibility,expires_at,created_at").eq("status", "published").gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100),
       client.from("community_events").select("id,title,description,venue,city,neighborhood_id,visibility,starts_at,ends_at").eq("status", "published").gt("ends_at", new Date().toISOString()).order("starts_at", { ascending: true }).limit(100)
@@ -262,8 +262,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   }
 
   const visible = useMemo(() => {
-    const filtered = places.filter(p => filter === "all" || p.kind === filter)
-      ;
+    const filtered = places.filter(p => (filter === "all" || p.kind === filter) && (!neighborhoodId || p.neighborhoodId === neighborhoodId));
     if (!gps) return filtered;
     return filtered.sort((a, b) => {
       const da = distanceKm(gps, a);
@@ -479,10 +478,10 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
         </div>
       )}
       <div style={{ marginTop: 16, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
-        <strong style={{ fontSize: 13, color: "#172033" }}>Quartiers de Bouaké</strong>
-        <p style={{ ...muted, margin: "4px 0 9px" }}>Seuls les quartiers validés sont proposés. Les limites officielles ne sont pas encore disponibles sur la carte.</p>
+        <strong style={{ fontSize: 13, color: "#172033" }}>Quartiers vérifiés</strong>
+        <p style={{ ...muted, margin: "4px 0 9px" }}>Les quartiers validés sont affichés par ville et par pays. Les limites officielles ne sont pas encore disponibles sur la carte.</p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-          {neighborhoods.slice(0, 30).map(n => <a key={n.id} href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(n.name + ", Bouaké, Côte d'Ivoire")}`} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#1a4d8f", textDecoration: "none", background: "#f1f5f9", borderRadius: 20, padding: "5px 9px" }}>{n.name}</a>)}
+          {neighborhoods.slice(0, 60).map(n => <a key={n.id} href={"https://www.openstreetmap.org/search?query=" + encodeURIComponent([n.name, n.city, n.country_code].filter(Boolean).join(", "))} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#1a4d8f", textDecoration: "none", background: "#f1f5f9", borderRadius: 20, padding: "5px 9px" }}>{n.name} · {n.city}</a>)}
         </div>
       </div>
     </section>
