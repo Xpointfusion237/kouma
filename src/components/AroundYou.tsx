@@ -58,8 +58,8 @@ const CITY_REFERENCE_POINTS: Record<string, { lat: number; lon: number }> = {
   "tunis":{lat:36.81,lon:10.18},"kampala":{lat:0.35,lon:32.58},"lusaka":{lat:-15.39,lon:28.32},"harare":{lat:-17.83,lon:31.05}
 };
 function approximateMemberLocation(city: string | null, countryCode: string | null) {
-  const normalizedCity = (city || "").trim().toLocaleLowerCase("fr");
-  return CITY_REFERENCE_POINTS[normalizedCity] || (countryCode ? AFRICAN_REFERENCE_POINTS[countryCode] : null) || null;
+  const normalizedCity = (city || "").trim().toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+  return CITY_REFERENCE_POINTS[normalizedCity] || (countryCode ? AFRICAN_REFERENCE_POINTS[countryCode.toUpperCase()] : null) || null;
 }
 
 function distanceKm(a: { lat: number; lon: number }, b: { latitude?: number | null; longitude?: number | null }) {
@@ -69,6 +69,10 @@ function distanceKm(a: { lat: number; lon: number }, b: { latitude?: number | nu
   const dLon = radians((b.longitude as number) - a.lon);
   const value = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.latitude as number)) * Math.sin(dLon / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+function distanceLabel(place: Place, distance: number) {
+  const approximate = Boolean(place.tag?.toLocaleLowerCase("fr").includes("approximative") || place.tag?.toLocaleLowerCase("fr").includes("gps privé"));
+  return `${approximate ? "Environ " : ""}${distance.toFixed(1).replace(".", ",")} km ${approximate ? "de vous (ville)" : "de vous"}`;
 }
 
 export default function AroundYou({ neighborhoodId, compact = false }: Props) {
@@ -335,6 +339,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   }
 
   const memberLocations = places.filter(place => place.kind === "member" && Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
+  const memberGpsLocations = memberLocations.filter(place => place.tag === "Position GPS partagée volontairement");
   const geolocatedPlaces = places.filter(place => Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
   const mapCoordinates = [...geolocatedPlaces, ...(gps ? [{ latitude: gps.lat, longitude: gps.lon }] : [])];
   const minLat = mapCoordinates.length ? Math.min(...mapCoordinates.map(p => p.latitude as number)) : 7.59;
@@ -377,7 +382,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
           <iframe title="Carte OpenStreetMap des communautés KOUMA en Afrique" src={mapUrl} loading="lazy" />
           {[...mapPlaces, ...memberLocations].map((place, index) => {
             const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
-            return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 11}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 11}px` : undefined }} title={place.title} aria-label={`Afficher ${place.title}`} onClick={() => document.getElementById("autour-de-vous")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+            return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 11}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 11}px` : undefined }} title={gps && distanceKm(gps, place) !== null ? `${place.title} · ${distanceLabel(place, distanceKm(gps, place)!)}` : `${place.title} · ${place.tag || "Position de ville"}`} aria-label={`Afficher ${place.title}`} onClick={() => document.getElementById("autour-de-vous")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
               {place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={14} />}
             </button>;
           })}
@@ -432,12 +437,12 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
         <div className="kouma-map-label"><MapPin size={14} /> KOUMAYEURS · AFRIQUE</div>
         {[...mapPlaces, ...memberLocations].map((place, index) => {
           const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
-          return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 15}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 15}px` : undefined }} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={place.title}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
+          return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 15}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 15}px` : undefined }} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={gps && distanceKm(gps, place) !== null ? `${place.title} · ${distanceLabel(place, distanceKm(gps, place)!)}` : `${place.title} · ${place.tag || "Position de ville"}`}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
         })}
-        {selectedPlace && <div className="kouma-map-popup"><button type="button" aria-label="Fermer" onClick={() => setSelectedPlaceId(null)}>×</button><strong>{selectedPlace.title}</strong><span>{selectedPlace.detail}</span><small><MapPin size={12} /> {selectedPlace.area}</small>{selectedPlace.tag && <small>{selectedPlace.tag}</small>}{gps && distanceKm(gps, selectedPlace) !== null && <small style={{ color: "#1a4d8f", fontWeight: 800 }}>{distanceKm(gps, selectedPlace)!.toFixed(1).replace(".", ",")} km {selectedPlace.tag?.includes("approximative") ? "environ de vous" : "de vous"}</small>}</div>}
+        {selectedPlace && <div className="kouma-map-popup"><button type="button" aria-label="Fermer" onClick={() => setSelectedPlaceId(null)}>×</button><strong>{selectedPlace.title}</strong><span>{selectedPlace.detail}</span><small><MapPin size={12} /> {selectedPlace.area}</small>{selectedPlace.tag && <small>{selectedPlace.tag}</small>}{gps && distanceKm(gps, selectedPlace) !== null && <small style={{ color: "#1a4d8f", fontWeight: 800 }}>{distanceLabel(selectedPlace, distanceKm(gps, selectedPlace)!)}</small>}</div>}
         {gps && <span className="kouma-map-you" title="Votre position" style={markerPosition({ latitude: gps.lat, longitude: gps.lon } as Place)}>Vous</span>}
         {!loading && mapPlaces.length === 0 && memberLocations.length === 0 && <div className="kouma-map-empty">Aucun Koumayeur ne partage encore sa position GPS. Les membres apparaîtront ici lorsqu’ils activeront le partage.</div>}
-        <div className="kouma-map-count">{memberLocations.length} Koumayeur(s) géolocalisé(s) · {mapPlaces.length} autre(s) repère(s)</div>
+        <div className="kouma-map-count">{memberLocations.length} Koumayeur(s) repéré(s) · {memberGpsLocations.length} GPS partagé(s) · {mapPlaces.length} autre(s) repère(s)</div>
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 7, margin: "18px 0 12px" }}>
@@ -449,7 +454,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{places.length} ressource(s) disponible(s)</span><span style={{ ...muted, background: "#eaf2fb", padding: "5px 9px", borderRadius: 20 }}>{memberLocations.length} Koumayeur(s) sur la carte</span>
+        <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{places.length} ressource(s) disponible(s)</span><span style={{ ...muted, background: "#eaf2fb", padding: "5px 9px", borderRadius: 20 }}>{memberLocations.length} Koumayeur(s) repéré(s) sur la carte · {memberGpsLocations.length} GPS partagé(s)</span>
         <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{neighborhoods.length} quartier(s) vérifié(s)</span>
       </div>
 
@@ -468,7 +473,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
               {place.tag && <small style={{ display: "inline-block", marginTop: 7, padding: "4px 7px", borderRadius: 6, background: "#fff7ed", color: "#9a3412", fontWeight: 700 }}>{place.tag}</small>}
               <p style={{ ...muted, margin: "9px 0 4px" }}>{place.detail}</p>
               <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={13} />{place.area}</small>
-              {gps && distanceKm(gps, place) !== null && <small style={{ color: "#1a4d8f", display: "block", marginTop: 5, fontWeight: 700 }}>{distanceKm(gps, place)!.toFixed(1).replace(".", ",")} km de vous</small>}
+              {gps && distanceKm(gps, place) !== null && <small style={{ color: "#1a4d8f", display: "block", marginTop: 5, fontWeight: 700 }}>{distanceLabel(place, distanceKm(gps, place)!)}</small>}
               {routeLink(place) && <a href={routeLink(place)!} target="_blank" rel="noreferrer" style={{ ...button, marginTop: 10, minHeight: 36, textDecoration: "none" }}><Route size={15} /> Calculer l’itinéraire</a>}
               {place.kind !== "opportunity" && place.kind !== "member" && place.kind !== "product" && place.kind !== "announcement" && place.kind !== "event" && <button type="button" title="Ouvrir le formulaire de signalement privé" onClick={() => { window.dispatchEvent(new CustomEvent("kouma-report-target", { detail: { targetType: place.kind === "shop" ? "market_shop" : place.kind === "service" ? "service_provider" : place.kind === "alert" ? "community_alert" : place.kind === "mobility" ? "mobility_report" : "solidarity_post", targetId: place.id } })); document.getElementById("confiance-securite")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ ...button, marginTop: 9, minHeight: 36 }}><AlertTriangle size={14} /> Signaler cet élément</button>}
               {gps && !routeLink(place) && (place.kind === "shop" || place.kind === "service" || place.kind === "mobility") && <p style={{ ...muted, margin: "8px 0 0" }}>Position publique du lieu non renseignée.</p>}
