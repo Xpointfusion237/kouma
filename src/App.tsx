@@ -21,6 +21,7 @@ import TrustSafetyHub from "./components/TrustSafetyHub";
 import NotificationsHub from "./components/NotificationsHub";
 import TrendingNow from "./components/TrendingNow";
 import CommunityComposer from "./components/CommunityComposer";
+import CommunityLive from "./components/CommunityLive";
 import MemberDirectory from "./components/MemberDirectory";
 
 
@@ -54,7 +55,7 @@ function normalizeAfricanPhone(value: string, countryCode: string) {
 const KOUMA_VIEWS = new Set([
   "accueil", "explorer", "messages", "notifications", "marche-quartier",
   "annonces-evenements", "entraide", "opportunites", "services", "alertes",
-  "mobilite", "savoirs", "communaute", "securite", "autour-de-vous", "mesh", "kouma-ai"
+  "mobilite", "savoirs", "communaute", "live", "securite", "autour-de-vous", "mesh", "kouma-ai"
 ]);
 
 function getSafeView() {
@@ -625,7 +626,7 @@ export default function App() {
             ["annonces-evenements","Annonces & événements",CalendarDays],["entraide","Entraide",HandHeart],
             ["opportunites","Opportunités",BriefcaseBusiness],["services","Services",Wrench],
             ["alertes","Alertes proximité",Bell],["mobilite","Mobilité",Compass],
-            ["savoirs","Savoirs pratiques",BookOpen],["communaute","Communauté",Users],
+            ["savoirs","Savoirs pratiques",BookOpen],["communaute","Communauté",Users],["live","Live vidéo",Radio],
             ["securite","Confiance & sécurité",ShieldCheck],["autour-de-vous","Autour de vous",MapPin],
             ["mesh","Mesh communautaire",Radio],["kouma-ai","KOUMA AI",Activity]
           ].map(([key,label,Icon]: any) => (
@@ -670,7 +671,7 @@ export default function App() {
                 "marche-quartier":"Marché de quartier","annonces-evenements":"Annonces & événements",
                 entraide:"Entraide",opportunites:"Opportunités",services:"Services de proximité",
                 alertes:"Alertes de proximité",mobilite:"Mobilité communautaire",savoirs:"Savoirs pratiques",
-                communaute:"Communauté",securite:"Confiance & sécurité","autour-de-vous":"Autour de vous",
+                communaute:"Communauté",live:"KOUMA Live",securite:"Confiance & sécurité","autour-de-vous":"Autour de vous",
                 mesh:"Mesh communautaire","kouma-ai":"KOUMA AI"
               } as Record<string,string>)[activeView] || "Espace KOUMA"}</h1>
               <p>Un espace dédié. Retrouvez ici les outils et les informations de cette rubrique.</p>
@@ -680,6 +681,7 @@ export default function App() {
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
             {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
             {activeView === "annonces-evenements" && <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} />}
+            {activeView === "live" && <CommunityLive userId={session.user.id} city={profile.city || "Bouaké"} profile={profile} isModerator={isTrustStaff} />}
             {activeView === "communaute" && <><CommunityComposer userId={session.user.id} isModerator={isTrustStaff} profile={profile} avatarUrl={profileAvatarUrl} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} /><CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} /><MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} /></>}
             {activeView === "entraide" && <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
             {activeView === "opportunites" && <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
