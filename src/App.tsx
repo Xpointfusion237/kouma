@@ -27,6 +27,21 @@ import MemberDirectory from "./components/MemberDirectory";
 
 type AuthMode = "login" | "signup" | "reset";
 
+const AFRICAN_COUNTRIES = [
+  ["DZ","Algérie"],["AO","Angola"],["BJ","Bénin"],["BW","Botswana"],["BF","Burkina Faso"],
+  ["BI","Burundi"],["CV","Cap-Vert"],["CM","Cameroun"],["CF","République centrafricaine"],
+  ["TD","Tchad"],["KM","Comores"],["CG","Congo"],["CD","République démocratique du Congo"],
+  ["CI","Côte d’Ivoire"],["DJ","Djibouti"],["EG","Égypte"],["GQ","Guinée équatoriale"],
+  ["ER","Érythrée"],["SZ","Eswatini"],["ET","Éthiopie"],["GA","Gabon"],["GM","Gambie"],
+  ["GH","Ghana"],["GN","Guinée"],["GW","Guinée-Bissau"],["KE","Kenya"],["LS","Lesotho"],
+  ["LR","Liberia"],["LY","Libye"],["MG","Madagascar"],["MW","Malawi"],["ML","Mali"],
+  ["MR","Mauritanie"],["MU","Maurice"],["MA","Maroc"],["MZ","Mozambique"],["NA","Namibie"],
+  ["NE","Niger"],["NG","Nigeria"],["RW","Rwanda"],["ST","Sao Tomé-et-Principe"],
+  ["SN","Sénégal"],["SC","Seychelles"],["SL","Sierra Leone"],["SO","Somalie"],
+  ["ZA","Afrique du Sud"],["SS","Soudan du Sud"],["SD","Soudan"],["TZ","Tanzanie"],
+  ["TG","Togo"],["TN","Tunisie"],["UG","Ouganda"],["ZM","Zambie"],["ZW","Zimbabwe"]
+] as const;
+
 // Liste blanche des espaces : un ancien lien ou un hash invalide revient à l'accueil.
 const KOUMA_VIEWS = new Set([
   "accueil", "explorer", "messages", "notifications", "marche-quartier",
@@ -70,6 +85,8 @@ export default function App() {
   const [profileName, setProfileName] = useState("");
   const [profileUsername, setProfileUsername] = useState("");
   const [profileBio, setProfileBio] = useState("");
+  const [profileCity, setProfileCity] = useState("");
+  const [profileCountryCode, setProfileCountryCode] = useState("CI");
   const [profileError, setProfileError] = useState("");
   const [canManageNeighborhoods, setCanManageNeighborhoods] = useState(false);
   const [isTrustStaff, setIsTrustStaff] = useState(false);
@@ -124,7 +141,7 @@ export default function App() {
     let active = true;
     setProfileLoading(true);
     client.from("profiles")
-      .select("id, username, display_name, bio, avatar_path, city, neighborhood_id")
+      .select("id, username, display_name, bio, avatar_path, city, country_code, neighborhood_id")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(async ({ data, error: profileLoadError }) => {
@@ -141,6 +158,8 @@ export default function App() {
           setProfileName(data?.display_name || "");
           setProfileUsername(data?.username || "");
           setProfileBio(data?.bio || "");
+          setProfileCity(data?.city || "");
+          setProfileCountryCode(data?.country_code || "CI");
           setProfileError("");
         }
         setProfileLoading(false);
@@ -298,9 +317,13 @@ export default function App() {
     setProfileSaving(true);
     setProfileError("");
     const { data, error: saveError } = await supabase.from("profiles")
-      .update({ username, display_name: name, bio: profileBio.trim(), updated_at: new Date().toISOString() })
+      .update({
+        username, display_name: name, bio: profileBio.trim(),
+        city: profileCity.trim() || null, country_code: profileCountryCode,
+        updated_at: new Date().toISOString()
+      })
       .eq("id", session.user.id)
-      .select("id, username, display_name, bio, city, neighborhood_id")
+      .select("id, username, display_name, bio, city, country_code, neighborhood_id")
       .single();
     if (saveError) {
       setProfileError(saveError.code === "23505"
@@ -432,7 +455,7 @@ export default function App() {
           <a className="auth-brand" href="/" aria-label="KOUMA"><Radio size={25} /><span>KOUMA</span></a>
           <span className="eyebrow">LA PAROLE QUI CIRCULE</span>
           <h1>{title}</h1>
-          <p className="auth-intro">Accédez à votre espace communautaire de Bouaké et des environs.</p>
+          <p className="auth-intro">Rejoignez KOUMA depuis votre pays, partout en Afrique. Votre ville et votre communauté vous rapprochent des autres membres.</p>
           {!isSupabaseConfigured && <div className="auth-message error">La connexion au service de comptes n'est pas configurée. Réessayez plus tard.</div>}
           {authMode !== "reset" && (
             <div className="auth-method-switch" aria-label="Mode d'authentification">
@@ -681,6 +704,12 @@ export default function App() {
 
               <label>Nom affiché<input value={profileName} onChange={event => setProfileName(event.target.value)} minLength={1} maxLength={80} required /></label>
               <label>Identifiant KOUMA<input value={profileUsername} onChange={event => setProfileUsername(event.target.value)} minLength={3} maxLength={30} required /></label>
+              <label>Pays
+                <select value={profileCountryCode} onChange={event => setProfileCountryCode(event.target.value)} required>
+                  {AFRICAN_COUNTRIES.map(([code, country]) => <option key={code} value={code}>{country}</option>)}
+                </select>
+              </label>
+              <label>Ville<input value={profileCity} onChange={event => setProfileCity(event.target.value)} maxLength={100} placeholder="Votre ville" /></label>
               <label>Présentation<textarea value={profileBio} onChange={event => setProfileBio(event.target.value)} maxLength={500} rows={4} /></label>
               {profileError && <p className="auth-message error" role="alert">{profileError}</p>}
               <div className="kouma-modal-actions"><button type="button" className="modal-secondary" onClick={() => setShowProfileModal(false)}>Annuler</button><button type="submit" className="modal-primary" disabled={profileSaving}>{profileSaving ? "Enregistrement…" : "Enregistrer"}</button></div>
