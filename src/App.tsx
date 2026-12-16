@@ -681,7 +681,7 @@ export default function App() {
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
             {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
             {activeView === "annonces-evenements" && <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} />}
-            {activeView === "live" && <CommunityLive userId={session.user.id} city={profile.city || "Bouaké"} profile={profile} isModerator={isTrustStaff} />}
+            {activeView === "live" && <CommunityLive userId={session.user.id} city={profile.city || "Bouaké"} isModerator={isTrustStaff} />}
             {activeView === "communaute" && <><CommunityComposer userId={session.user.id} isModerator={isTrustStaff} profile={profile} avatarUrl={profileAvatarUrl} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} /><CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} /><MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} /></>}
             {activeView === "entraide" && <SolidarityHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
             {activeView === "opportunites" && <OpportunitiesHub userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
