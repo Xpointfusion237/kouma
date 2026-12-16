@@ -5,8 +5,8 @@ import { supabase } from "../lib/supabase";
 import { startNativeMeshDiscovery, stopNativeMeshDiscovery, getNativeMeshDiscoveryState, onNativeMeshPeer, onNativeMeshError, type NativeMeshPeer } from "../lib/nativeMesh";
 
 type Neighborhood = { id: string; name: string; city: string; country_code: string };
-type Place = { id: string; title: string; detail: string; area: string; neighborhoodId: string | null; avatarUrl?: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member" | "announcement" | "event"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
-type Props = { neighborhoodId: string | null; compact?: boolean };
+type Place = { id: string; title: string; detail: string; area: string; city?: string | null; neighborhoodId: string | null; avatarUrl?: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member" | "announcement" | "event"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
+type Props = { neighborhoodId: string | null; city?: string | null; compact?: boolean };
 
 const kinds = [
   { id: "all", label: "Tout", icon: Compass },
@@ -75,7 +75,7 @@ function distanceLabel(place: Place, distance: number) {
   return `${approximate ? "Environ " : ""}${distance.toFixed(1).replace(".", ",")} km ${approximate ? "de vous (ville)" : "de vous"}`;
 }
 
-export default function AroundYou({ neighborhoodId, compact = false }: Props) {
+export default function AroundYou({ neighborhoodId, city: profileCity, compact = false }: Props) {
   const [places, setPlaces] = useState<Place[]>([]);
   const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
   const [filter, setFilter] = useState<(typeof kinds)[number]["id"]>("all");
@@ -144,27 +144,27 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       ...(shops.data || []).map((x: any) => {
         const reference = (Number.isFinite(x.public_latitude) && Number.isFinite(x.public_longitude))
           ? { lat: x.public_latitude, lon: x.public_longitude } : approximateMemberLocation(x.city, null);
-        return { id: x.id, title: x.name, detail: x.description || "Commerce de quartier vérifié", area: x.location_label || x.city || names.get(x.neighborhood_id) || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "shop" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: x.public_latitude == null ? "Position approximative de la ville" : undefined };
+        return { id: x.id, title: x.name, detail: x.description || "Commerce de quartier vérifié", area: x.location_label || x.city || names.get(x.neighborhood_id) || "Localisation non précisée", city: x.city, neighborhoodId: x.neighborhood_id, kind: "shop" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: x.public_latitude == null ? "Position approximative de la ville" : undefined };
       }),
-      ...(products.data || []).map((x: any) => { const shop = x.shop || {}; const reference = (Number.isFinite(shop.public_latitude) && Number.isFinite(shop.public_longitude)) ? { lat: shop.public_latitude, lon: shop.public_longitude } : approximateMemberLocation(shop.city, null); return { id: x.id, title: x.name, detail: x.description || `Produit proposé par ${shop.name || "un commerce vérifié"}`, area: shop.location_label || shop.city || names.get(shop.neighborhood_id) || "Localisation non précisée", neighborhoodId: shop.neighborhood_id || null, kind: "product" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `${x.price_xof != null ? `${new Intl.NumberFormat("fr-FR").format(x.price_xof)} F CFA` : "Prix à confirmer"} · ${x.stock_status === "available" ? "Disponible" : x.stock_status === "out_of_stock" ? "Rupture de stock" : x.stock_status || "Stock à confirmer"}${shop.public_latitude == null ? " · position ville approximative" : ""}` }; }),
-      ...(providers.data || []).map((x: any) => { const reference = (Number.isFinite(x.public_latitude) && Number.isFinite(x.public_longitude)) ? { lat: x.public_latitude, lon: x.public_longitude } : approximateMemberLocation(x.city, null); return { id: x.id, title: x.display_title, detail: x.description || "Prestataire vérifié", area: names.get(x.neighborhood_id) || x.city || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "service" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: x.public_latitude == null && reference ? "Position approximative de la ville" : undefined }; }),
+      ...(products.data || []).map((x: any) => { const shop = x.shop || {}; const reference = (Number.isFinite(shop.public_latitude) && Number.isFinite(shop.public_longitude)) ? { lat: shop.public_latitude, lon: shop.public_longitude } : approximateMemberLocation(shop.city, null); return { id: x.id, title: x.name, detail: x.description || `Produit proposé par ${shop.name || "un commerce vérifié"}`, area: shop.location_label || shop.city || names.get(shop.neighborhood_id) || "Localisation non précisée", city: shop.city, neighborhoodId: shop.neighborhood_id || null, kind: "product" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `${x.price_xof != null ? `${new Intl.NumberFormat("fr-FR").format(x.price_xof)} F CFA` : "Prix à confirmer"} · ${x.stock_status === "available" ? "Disponible" : x.stock_status === "out_of_stock" ? "Rupture de stock" : x.stock_status || "Stock à confirmer"}${shop.public_latitude == null ? " · position ville approximative" : ""}` }; }),
+      ...(providers.data || []).map((x: any) => { const reference = (Number.isFinite(x.public_latitude) && Number.isFinite(x.public_longitude)) ? { lat: x.public_latitude, lon: x.public_longitude } : approximateMemberLocation(x.city, null); return { id: x.id, title: x.display_title, detail: x.description || "Prestataire vérifié", area: names.get(x.neighborhood_id) || x.city || "Localisation non précisée", city: x.city, neighborhoodId: x.neighborhood_id, kind: "service" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: x.public_latitude == null && reference ? "Position approximative de la ville" : undefined }; }),
       ...(alerts.data || []).map((x: any) => { const reference = approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: x.description || "Alerte communautaire active", area: x.location_label || x.city || names.get(x.neighborhood_id) || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "alert" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: reference ? "Position approximative de la ville" : undefined }; }),
       ...(mobility.data || []).map((x: any) => { const reference = (Number.isFinite(x.public_latitude) && Number.isFinite(x.public_longitude)) ? { lat: x.public_latitude, lon: x.public_longitude } : approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: x.description || "Information mobilité active", area: x.location_label || x.city || names.get(x.neighborhood_id) || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "mobility" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: x.public_latitude == null && reference ? "Position approximative de la ville" : undefined }; }),
-      ...(solidarity.data || []).map((x: any) => { const reference = approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: x.description, area: names.get(x.neighborhood_id) || x.city || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "solidarity" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `${x.post_type === "request" ? "Demande" : "Offre"} · ${x.category} · ${x.urgency === "urgent" ? "Urgent" : x.urgency === "low" ? "Faible priorité" : "Normal"}${reference ? " · position ville approximative" : ""}` }; }),
-      ...(opportunities.data || []).map((x: any) => { const reference = approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: x.description, area: x.location_label || names.get(x.neighborhood_id) || x.city || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "opportunity" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `${categoryNames.get(x.category_id) || "Opportunité"} · ${x.opportunity_type} · ${x.work_mode}${x.contract_type ? ` · ${x.contract_type}` : ""}${x.application_deadline ? ` · limite ${new Date(`${x.application_deadline}T00:00:00`).toLocaleDateString("fr-FR")}` : ""}${reference ? " · position ville approximative" : ""}` }; }),
+      ...(solidarity.data || []).map((x: any) => { const reference = approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: x.description, area: names.get(x.neighborhood_id) || x.city || "Localisation non précisée", city: x.city, neighborhoodId: x.neighborhood_id, kind: "solidarity" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `${x.post_type === "request" ? "Demande" : "Offre"} · ${x.category} · ${x.urgency === "urgent" ? "Urgent" : x.urgency === "low" ? "Faible priorité" : "Normal"}${reference ? " · position ville approximative" : ""}` }; }),
+      ...(opportunities.data || []).map((x: any) => { const reference = approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: x.description, area: x.location_label || names.get(x.neighborhood_id) || x.city || "Localisation non précisée", city: x.city, neighborhoodId: x.neighborhood_id, kind: "opportunity" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `${categoryNames.get(x.category_id) || "Opportunité"} · ${x.opportunity_type} · ${x.work_mode}${x.contract_type ? ` · ${x.contract_type}` : ""}${x.application_deadline ? ` · limite ${new Date(`${x.application_deadline}T00:00:00`).toLocaleDateString("fr-FR")}` : ""}${reference ? " · position ville approximative" : ""}` }; }),
       ...(profiles.data || []).map((x: any) => {
         const freshSharedGps = Boolean(x.share_location && Number.isFinite(x.public_latitude) && Number.isFinite(x.public_longitude)
           && x.public_location_updated_at && new Date(x.public_location_updated_at).getTime() >= Date.now() - 15 * 60 * 1000);
         const reference = freshSharedGps ? { lat: x.public_latitude, lon: x.public_longitude } : approximateMemberLocation(x.city, x.country_code);
         return { id: x.id, title: x.display_name || x.username || "Koumayeur",
           detail: x.bio || (x.username ? `@${x.username}` : "Membre de la communauté KOUMA"),
-          area: [x.city, x.country_code].filter(Boolean).join(" · ") || "Afrique", neighborhoodId: x.neighborhood_id,
+          area: [x.city, x.country_code].filter(Boolean).join(" · ") || "Afrique", city: x.city, neighborhoodId: x.neighborhood_id,
           kind: "member" as const, createdAt: x.public_location_updated_at,
           avatarUrl: x.avatar_path ? avatarUrlByPath.get(x.avatar_path) || null : null,
           latitude: reference?.lat ?? null, longitude: reference?.lon ?? null,
           tag: freshSharedGps ? "Position GPS partagée volontairement" : reference ? "Position approximative · GPS privé" : "Ville à localiser" };
       }),
-      ...(announcements.data || []).map((x: any) => { const reference = approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: x.body, area: names.get(x.neighborhood_id) || x.city || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "announcement" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `Annonce communautaire · expire le ${new Date(x.expires_at).toLocaleDateString("fr-FR")}${reference ? " · position ville approximative" : ""}` }; }),
+      ...(announcements.data || []).map((x: any) => { const reference = approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: x.body, area: names.get(x.neighborhood_id) || x.city || "Localisation non précisée", city: x.city, neighborhoodId: x.neighborhood_id, kind: "announcement" as const, createdAt: x.created_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `Annonce communautaire · expire le ${new Date(x.expires_at).toLocaleDateString("fr-FR")}${reference ? " · position ville approximative" : ""}` }; }),
       ...(events.data || []).map((x: any) => { const reference = approximateMemberLocation(x.city, null); return { id: x.id, title: x.title, detail: `${x.description} · Lieu : ${x.venue}`, area: names.get(x.neighborhood_id) || x.city || "Localisation non précisée", neighborhoodId: x.neighborhood_id, kind: "event" as const, createdAt: x.starts_at, latitude: reference?.lat ?? null, longitude: reference?.lon ?? null, tag: `Événement · ${new Date(x.starts_at).toLocaleString("fr-FR")}${reference ? " · position ville approximative" : ""}` }; })
     ];
     mapped.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
@@ -262,7 +262,8 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   }
 
   const visible = useMemo(() => {
-    const filtered = places.filter(p => (filter === "all" || p.kind === filter) && (!neighborhoodId || p.neighborhoodId === neighborhoodId));
+    const selectedCity = (profileCity || "Bouaké").trim().toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+    const filtered = places.filter(p => (filter === "all" || p.kind === filter) && (!neighborhoodId || p.neighborhoodId === neighborhoodId || (!p.neighborhoodId && (p.city || "").trim().toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "") === selectedCity)));
     if (!gps) return filtered;
     return filtered.sort((a, b) => {
       const da = distanceKm(gps, a);
@@ -272,7 +273,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
       if (db === null) return -1;
       return da - db;
     });
-  }, [places, filter, neighborhoodId, gps]);
+  }, [places, filter, neighborhoodId, profileCity, gps]);
 
   function clearLocation() {
     setGps(null);
