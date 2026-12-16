@@ -54,7 +54,8 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   const lastLocationSync = useRef(0);
 
   const load = useCallback(async () => {
-    if (!supabase) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
+    const client = supabase;
+    if (!client) { setError("Le service de données n'est pas configuré."); setLoading(false); return; }
     setLoading(true);
     setError("");
     const { data: authData } = await supabase.auth.getUser();
@@ -63,7 +64,7 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
           const allProfiles: any[] = [];
           const freshSince = new Date(Date.now() - 15 * 60 * 1000).toISOString();
           for (let from = 0; ; from += 1000) {
-            const { data, error } = await supabase.from("profiles")
+            const { data, error } = await client.from("profiles")
               .select("id,username,display_name,bio,city,country_code,neighborhood_id,is_verified,avatar_path,share_location,public_latitude,public_longitude,public_location_updated_at")
               .eq("is_discoverable", true).eq("share_location", true)
               .not("public_latitude", "is", null).not("public_longitude", "is", null)
@@ -126,14 +127,15 @@ export default function AroundYou({ neighborhoodId, compact = false }: Props) {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    if (!myLocationShared || !supabase || !navigator.geolocation) return;
+    const client = supabase;
+    if (!myLocationShared || !client || !navigator.geolocation) return;
     let active = true;
     const syncPosition = async (position: GeolocationPosition) => {
       if (!active || Date.now() - lastLocationSync.current < 60_000) return;
       lastLocationSync.current = Date.now();
-      const { data: authData } = await supabase.auth.getUser();
+      const { data: authData } = await client.auth.getUser();
       if (!active || !authData.user) return;
-      await supabase.from("profiles").update({
+      await client.from("profiles").update({
         public_latitude: Number(position.coords.latitude.toFixed(3)),
         public_longitude: Number(position.coords.longitude.toFixed(3)),
         public_location_updated_at: new Date().toISOString()
