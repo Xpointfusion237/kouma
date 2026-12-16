@@ -319,7 +319,7 @@ export default function App() {
     const { data, error: saveError } = await supabase.from("profiles")
       .update({
         username, display_name: name, bio: profileBio.trim(),
-        city: profileCity.trim() || null, country_code: profileCountryCode,
+        city: profileCity.trim() || profile?.city || "Bouaké", country_code: profileCountryCode,
         updated_at: new Date().toISOString()
       })
       .eq("id", session.user.id)
