@@ -9,7 +9,8 @@ const field: React.CSSProperties = { width: "100%", boxSizing: "border-box", pad
 const btn: React.CSSProperties = { border: 0, borderRadius: 8, padding: "9px 13px", background: "#1a4d8f", color: "#fff", fontWeight: 700, cursor: "pointer" };
 const muted: React.CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.5 };
 
-export default function CommunityBoard({ userId, neighborhoodId, isModerator, city: profileCity }: Props) {\n const city = profileCity?.trim() || "Bouaké";
+export default function CommunityBoard({ userId, neighborhoodId, isModerator, city: profileCity }: Props) {
+  const city = profileCity?.trim() || "Bouaké";
  const [tab,setTab]=useState<"announcements"|"events">("announcements");
  const [announcements,setAnnouncements]=useState<Item[]>([]);
  const [events,setEvents]=useState<Item[]>([]);
