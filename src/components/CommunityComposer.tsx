@@ -124,7 +124,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   }
 
   async function addComment(postId: string, parentCommentId?: string) {
-    const text = (parentCommentId ? replyDrafts[parentCommentId] : commentDrafts[postId] || "").trim();
+    const text = (parentCommentId ? (replyDrafts[parentCommentId] || "") : (commentDrafts[postId] || "")).trim();
     if (!supabase || !text || commentBusy) return;
     if (text.length > 1000) { setError("Un commentaire ne peut pas dépasser 1 000 caractères."); return; }
     setCommentBusy(postId); setError("");
