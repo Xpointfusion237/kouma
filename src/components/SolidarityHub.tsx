@@ -29,7 +29,7 @@ const label = { display: "grid", gap: 6, color: "#344054", fontSize: 12, fontWei
 
 type Props = { userId: string; neighborhoodId: string | null };
 
-export default function SolidarityHub({ userId, neighborhoodId }: Props) {
+export default function SolidarityHub({ userId, neighborhoodId, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
   const [posts, setPosts] = useState<Post[]>([]);
   const [responses, setResponses] = useState<Response[]>([]);
   const [postType, setPostType] = useState<"request" | "offer">("request");
@@ -101,7 +101,7 @@ export default function SolidarityHub({ userId, neighborhoodId }: Props) {
     setSaving(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("solidarity_posts").insert({
       author_id: userId, post_type: postType, category, title: title.trim(),
-      description: description.trim(), city: "Bouaké", neighborhood_id: neighborhoodId,
+      description: description.trim(), city, neighborhood_id: neighborhoodId,
       urgency, visibility, needed_by: neededBy || null, status: "open"
     });
     if (insertError) setError("Publication refusée. Vérifiez les champs et réessayez.");
@@ -153,7 +153,7 @@ export default function SolidarityHub({ userId, neighborhoodId }: Props) {
     <section id="entraide" style={{ marginTop: 36, display: "grid", gap: 18 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
         <div>
-          <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>SOLIDARITÉ LOCALE · BOUAKÉ</span>
+          <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>SOLIDARITÉ LOCALE · {city.toLocaleUpperCase("fr")}</span>
           <h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Entraide communautaire</h2>
           <p style={{ ...muted, margin: 0 }}>Demander ou proposer une aide concrète, sans portefeuille ni paiement intégré.</p>
         </div>
@@ -191,7 +191,7 @@ export default function SolidarityHub({ userId, neighborhoodId }: Props) {
             </label>
             <label style={label}>Visibilité
               <select value={visibility} onChange={event => setVisibility(event.target.value as "city" | "neighborhood")} style={field}>
-                <option value="city">Toute la ville de Bouaké</option>
+                <option value="city">Toute la ville de {city}</option>
                 <option value="neighborhood" disabled={!neighborhoodId}>Mon quartier uniquement</option>
               </select>
             </label>
