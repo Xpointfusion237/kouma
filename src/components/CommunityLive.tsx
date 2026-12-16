@@ -9,7 +9,7 @@ type LiveRoom = {
 };
 type LiveMessage = { id: string; room_id: string; author_id: string; body: string; created_at: string };
 type JoinRequest = { id: string; room_id: string; user_id: string; status: string; created_at: string };
-type Props = { userId: string; city: string; profile: { display_name?: string | null; username?: string | null } | null; isModerator: boolean };
+type Props = { userId: string; city: string; isModerator: boolean };
 
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #dce4ee", borderRadius: 16, padding: 16 };
 const primary: React.CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, border: 0, borderRadius: 10, padding: "11px 15px", background: "#1a4d8f", color: "#fff", fontWeight: 700, cursor: "pointer" };
@@ -27,7 +27,7 @@ async function waitForIce(pc: RTCPeerConnection) {
   });
 }
 
-export default function CommunityLive({ userId, city, profile, isModerator }: Props) {
+export default function CommunityLive({ userId, city, isModerator }: Props) {
   const [rooms, setRooms] = useState<LiveRoom[]>([]);
   const [activeRoom, setActiveRoom] = useState<LiveRoom | null>(null);
   const [messages, setMessages] = useState<LiveMessage[]>([]);
@@ -45,7 +45,6 @@ export default function CommunityLive({ userId, city, profile, isModerator }: Pr
   const [notice, setNotice] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
-  const sessionRef = useRef<string | null>(null);
   const isHostRef = useRef(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -122,7 +121,6 @@ export default function CommunityLive({ userId, city, profile, isModerator }: Pr
       await pc.setLocalDescription(offer);
       await waitForIce(pc);
       const session = await invoke({ action: "publisher-session", roomId: room.id });
-      sessionRef.current = session.sessionId;
       const tracks = pc.getTransceivers().filter(t => t.mid !== null).map(t => ({
         mid: t.mid,
         trackName: t.sender.track?.kind === "audio" ? "microphone" : "camera"
@@ -176,7 +174,6 @@ export default function CommunityLive({ userId, city, profile, isModerator }: Pr
         setStream(new MediaStream(received.getTracks()));
       };
       const session = await invoke({ action: "viewer-session", roomId: room.id });
-      sessionRef.current = session.sessionId;
       const subscription = await invoke({ action: "subscribe", roomId: room.id, sessionId: session.sessionId });
       if (!subscription?.sessionDescription) throw new Error("Le flux vidéo n'est pas encore disponible.");
       await pc.setRemoteDescription(subscription.sessionDescription);
@@ -234,7 +231,7 @@ export default function CommunityLive({ userId, city, profile, isModerator }: Pr
     setBusy(true);
     try {
       if (isHostRef.current) await invoke({ action: "end", roomId: activeRoom.id });
-      pcRef.current?.close(); pcRef.current = null; sessionRef.current = null;
+      pcRef.current?.close(); pcRef.current = null;
       stream?.getTracks().forEach(track => track.stop());
       setStream(null); setActiveRoom(null); setMessages([]); setRequests([]);
       setNotice("Le direct est terminé.");
@@ -253,7 +250,6 @@ export default function CommunityLive({ userId, city, profile, isModerator }: Pr
   }
 
   const isHost = activeRoom?.host_id === userId;
-  const reactionCount = 0;
 
   return <section style={{ display: "grid", gap: 18 }}>
     <section style={{ ...panel, background: "linear-gradient(120deg,#f4f7fb,#fff)" }}>
