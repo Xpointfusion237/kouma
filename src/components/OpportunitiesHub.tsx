@@ -33,7 +33,7 @@ const muted = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
 const label = { display: "grid", gap: 6, color: "#344054", fontSize: 12, fontWeight: 700 } as const;
 
 type Props = { userId: string; neighborhoodId: string | null };
-export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
+export default function OpportunitiesHub({ userId, neighborhoodId, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
   const [categories, setCategories] = useState<Category[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -132,7 +132,7 @@ export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
     }
     const { error: insertError } = await supabase.from("opportunities").insert({
       author_id: userId, category_id: categoryId, opportunity_type: type, title: title.trim(),
-      description: description.trim(), organization_name: organization.trim() || null, city: "Bouaké",
+      description: description.trim(), organization_name: organization.trim() || null, city,
       neighborhood_id: neighborhoodId, location_label: location.trim() || null, work_mode: workMode,
       contract_type: contract, compensation_min_xof: min, compensation_max_xof: max,
       compensation_period: min != null || max != null ? period : null,
@@ -174,7 +174,7 @@ export default function OpportunitiesHub({ userId, neighborhoodId }: Props) {
   return (
     <section id="opportunites" style={{ marginTop: 36, display: "grid", gap: 18 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
-        <div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>OPPORTUNITÉS LOCALES · BOUAKÉ</span>
+        <div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>OPPORTUNITÉS LOCALES · {city.toLocaleUpperCase("fr")}</span>
           <h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Emplois, missions et formations</h2>
           <p style={{ ...muted, margin: 0 }}>Des annonces locales, des candidatures et des échanges directs. Aucune offre fictive n'est ajoutée.</p></div>
         <button type="button" onClick={() => void loadData()} disabled={loading} style={{ ...button, background: "#eef3f8", color: "#1a4d8f" }}><RefreshCw size={15} /> Actualiser</button>
