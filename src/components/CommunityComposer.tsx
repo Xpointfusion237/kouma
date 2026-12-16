@@ -278,7 +278,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       </button>
     </div>
     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8, ...muted }}>
-      <span>{profile?.display_name || "Membre KOUMA"} · {visibility === "city" ? "Visible à {city || "votre ville"}" : "Visible dans votre quartier"}</span><span>{body.length}/3000</span>
+      <span>{profile?.display_name || "Membre KOUMA"} · {visibility === "city" ? `Visible à ${city || "votre ville"}` : "Visible dans votre quartier"}</span><span>{body.length}/3000</span>
     </div>
     {notice && <p role="status" style={{ color: "#166534", fontSize: 13, marginBottom: 0 }}>{notice}</p>}
     {error && <p role="alert" style={{ color: "#b91c1c", fontSize: 13, marginBottom: 0 }}>{error}</p>}
