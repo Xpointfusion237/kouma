@@ -29,7 +29,7 @@ const statusLabel = (value: string) => ({ open: "En cours", being_handled: "Pris
 const severityLabel = (value: string) => ({ low: "Faible", moderate: "Modérée", high: "Élevée", critical: "Critique" }[value] || value);
 const verificationLabel = (value: string) => value === "officially_confirmed" ? "Confirmation officielle" : value === "community_confirmed" ? "Confirmée par la communauté" : "Non vérifiée";
 
-export default function CommunityAlerts({ userId, neighborhoodId, isAdmin }: Props) {
+export default function CommunityAlerts({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [myFeedback, setMyFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,7 +93,7 @@ export default function CommunityAlerts({ userId, neighborhoodId, isAdmin }: Pro
     const expiresAt = new Date(Date.now() + Number(duration) * 60 * 60 * 1000).toISOString();
     const { error: insertError } = await supabase.from("community_alerts").insert({
       author_id: userId, alert_type: alertType, title: title.trim(), description: description.trim(),
-      city: "Bouaké", neighborhood_id: visibility === "neighborhood" ? neighborhoodId : null,
+      city, neighborhood_id: visibility === "neighborhood" ? neighborhoodId : null,
       location_label: location.trim() || null, severity, visibility, expires_at: expiresAt
     });
     if (insertError) setError("Le signalement n'a pas été publié. Vérifiez les champs et votre connexion.");
@@ -138,7 +138,7 @@ export default function CommunityAlerts({ userId, neighborhoodId, isAdmin }: Pro
     <section id="alertes-communautaires" style={{ marginTop: 36, display: "grid", gap: 18 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
         <div>
-          <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>INFORMATION DE PROXIMITÉ · BOUAKÉ</span>
+          <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>INFORMATION DE PROXIMITÉ · {city.toLocaleUpperCase("fr")}</span>
           <h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Alertes communautaires</h2>
           <p style={{ ...muted, margin: 0 }}>Des signalements datés, localisés et soumis aux retours de la communauté.</p>
         </div>
@@ -171,7 +171,7 @@ export default function CommunityAlerts({ userId, neighborhoodId, isAdmin }: Pro
             <textarea required minLength={10} maxLength={2000} rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Que se passe-t-il ? Depuis quand ? Quels repères publics permettent de localiser l'événement ?" style={{ ...field, resize: "vertical" }} />
           </label>
           <label style={labelStyle}>Lieu ou repère public <span style={{ fontWeight: 400, color: "#8791a0" }}>Facultatif, 160 caractères maximum</span>
-            <input maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="Ex. Carrefour de la mairie, Bouaké" style={field} />
+            <input maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="Ex. Carrefour de la mairie, votre ville" style={field} />
           </label>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,180px),1fr))", gap: 10 }}>
             <label style={labelStyle}>Diffusion
