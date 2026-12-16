@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
-  Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Compass,
+  Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Camera, Compass, Image as ImageIcon,
   HandHeart, MapPin, Menu, MessageCircle, Radio, ShieldCheck, CalendarDays,
   ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, Phone, UserRound, Save, AtSign, Search
 } from "lucide-react";
@@ -63,6 +63,9 @@ export default function App() {
   const [profile, setProfile] = useState<any>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileAvatarUrl, setProfileAvatarUrl] = useState<string | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileName, setProfileName] = useState("");
   const [profileUsername, setProfileUsername] = useState("");
@@ -237,6 +240,47 @@ export default function App() {
       void client.removeChannel(channel);
     };
   }, [session?.user?.id]);
+
+  async function handleAvatarUpload(file?: File) {
+    if (!file || !supabase || !session?.user?.id || avatarUploading) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setProfileError("Format accepté : JPG, PNG ou WEBP.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileError("La photo ne doit pas dépasser 5 Mo.");
+      return;
+    }
+    setAvatarUploading(true);
+    setProfileError("");
+    const client = supabase;
+    const userId = session.user.id;
+    const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    const avatarPath = userId + "/" + Date.now() + "." + extension;
+    try {
+      const { error: uploadError } = await client.storage.from("kouma-avatars").upload(avatarPath, file, {
+        contentType: file.type,
+        upsert: false,
+        cacheControl: "3600"
+      });
+      if (uploadError) throw uploadError;
+      const { error: profileUpdateError } = await client.from("profiles")
+        .update({ avatar_path: avatarPath, updated_at: new Date().toISOString() })
+        .eq("id", userId);
+      if (profileUpdateError) {
+        await client.storage.from("kouma-avatars").remove([avatarPath]);
+        throw profileUpdateError;
+      }
+      const { data: signed, error: signedError } = await client.storage.from("kouma-avatars").createSignedUrl(avatarPath, 3600);
+      if (signedError || !signed?.signedUrl) throw signedError || new Error("Photo enregistrée, mais aperçu indisponible.");
+      setProfile((current: any) => current ? { ...current, avatar_path: avatarPath } : current);
+      setProfileAvatarUrl(signed.signedUrl);
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Impossible d'enregistrer cette photo.");
+    } finally {
+      setAvatarUploading(false);
+    }
+  }
 
   async function handleProfileSave(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
@@ -621,6 +665,20 @@ export default function App() {
           <section className="kouma-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
             <div className="kouma-modal-header"><div><span>ESPACE PERSONNEL</span><h2 id="profile-modal-title">Modifier mon profil</h2></div><button type="button" className="kouma-modal-close" onClick={() => setShowProfileModal(false)} aria-label="Fermer"><X size={19} /></button></div>
             <form className="profile-modal-form" onSubmit={async event => { const saved = await handleProfileSave(event); if (saved) setShowProfileModal(false); }}>
+            <div className="profile-avatar-editor">
+              <div className="profile-avatar-preview">{profileAvatarUrl ? <img src={profileAvatarUrl} alt="Photo de profil" /> : <UserRound size={34} />}</div>
+              <div className="profile-avatar-actions">
+                <strong>Photo de profil</strong>
+                <div>
+                  <button type="button" className="modal-secondary" onClick={() => galleryInputRef.current?.click()} disabled={avatarUploading}><ImageIcon size={15} /> Galerie</button>
+                  <button type="button" className="modal-secondary" onClick={() => cameraInputRef.current?.click()} disabled={avatarUploading}><Camera size={15} /> Appareil photo</button>
+                </div>
+                <small>{avatarUploading ? "Envoi de la photo…" : "JPG, PNG ou WEBP · 5 Mo maximum"}</small>
+                <input ref={galleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => { void handleAvatarUpload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                <input ref={cameraInputRef} type="file" accept="image/*" capture="user" hidden onChange={event => { void handleAvatarUpload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+              </div>
+            </div>
+
               <label>Nom affiché<input value={profileName} onChange={event => setProfileName(event.target.value)} minLength={1} maxLength={80} required /></label>
               <label>Identifiant KOUMA<input value={profileUsername} onChange={event => setProfileUsername(event.target.value)} minLength={3} maxLength={30} required /></label>
               <label>Présentation<textarea value={profileBio} onChange={event => setProfileBio(event.target.value)} maxLength={500} rows={4} /></label>
