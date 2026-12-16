@@ -14,7 +14,7 @@ const primary: React.CSSProperties = { minHeight: 40, display: "inline-flex", al
 const muted: React.CSSProperties = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
 type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean };
 
-export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: Props) {
+export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
   const [categories, setCategories] = useState<Category[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -123,7 +123,7 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
     setSaving(true); setError(""); setNotice("");
     const { error: insertError } = await supabase.from("market_shops").insert({
       owner_id: userId, name: shopName.trim(), description: shopDescription.trim(),
-      category_id: shopCategory || null, city: "Bouaké", neighborhood_id: neighborhoodId,
+      category_id: shopCategory || null, city, neighborhood_id: neighborhoodId,
       location_label: shopLocation.trim() || null,
       public_latitude: shopPublicLocation ? shopGps?.latitude ?? null : null,
       public_longitude: shopPublicLocation ? shopGps?.longitude ?? null : null,
@@ -213,7 +213,7 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin }: 
   return (
     <section id="marche-quartier" style={{ marginTop: 36, display: "grid", gap: 18 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
-        <div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>ÉCONOMIE LOCALE · BOUAKÉ</span><h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Marché de quartier</h2><p style={{ ...muted, margin: 0 }}>Commerces identifiés, prix affichés et contact direct avec les vendeurs.</p></div>
+        <div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".15em" }}>ÉCONOMIE LOCALE · {city.toLocaleUpperCase("fr")}</span><h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Marché de quartier</h2><p style={{ ...muted, margin: 0 }}>Commerces identifiés, prix affichés et contact direct avec les vendeurs.</p></div>
         <button type="button" onClick={() => void loadData()} disabled={loading} style={{ ...primary, background: "#eef3f8", color: "#1a4d8f" }}><RefreshCw size={15} /> Actualiser</button>
       </div>
       <section aria-label="Produits récemment publiés" style={{ display: "grid", gap: 11, padding: 15, border: "1px solid #e4eaf2", borderRadius: 13, background: "#f8fafd" }}>
