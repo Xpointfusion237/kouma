@@ -12,14 +12,14 @@ type FeedComment = { id: string; post_id: string; author_id: string; body: strin
 type FeedReaction = { post_id: string; user_id: string; reaction: string };
 type CommentReaction = { comment_id: string; user_id: string; reaction: string };
 type PostReport = { id: string; post_id: string; reporter_id: string; reason: string; details: string; status: string; created_at: string };
-type Props = { userId: string; isModerator: boolean; profile: Profile | null; avatarUrl: string | null; neighborhoodId: string | null };
+type Props = { userId: string; isModerator: boolean; profile: Profile | null; avatarUrl: string | null; neighborhoodId: string | null; city?: string };
 
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 16 };
 const primary: React.CSSProperties = { border: 0, borderRadius: 9, padding: "10px 16px", background: "#1a4d8f", color: "#fff", fontWeight: 700, cursor: "pointer" };
 const secondary: React.CSSProperties = { border: "1px solid #dbe3ed", borderRadius: 9, padding: "9px 12px", background: "#fff", color: "#1a4d8f", fontWeight: 650, cursor: "pointer" };
 const muted: React.CSSProperties = { color: "#64748b", fontSize: 13 };
 
-export default function CommunityComposer({ userId, isModerator, profile, avatarUrl, neighborhoodId }: Props) {
+export default function CommunityComposer({ userId, isModerator, profile, avatarUrl, neighborhoodId, city = "Bouaké" }: Props) {
   const [body, setBody] = useState("");
   const [visibility, setVisibility] = useState<"city" | "neighborhood">("city");
   const [file, setFile] = useState<File | null>(null);
@@ -234,7 +234,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       }
       const { error: insertError } = await supabase.from("community_posts").insert({
         id: postId, author_id: userId, body: text, media_path: mediaPath, media_type: mediaType,
-        city: "Bouaké", neighborhood_id: visibility === "neighborhood" ? neighborhoodId : null,
+        city: city.trim() || "Bouaké", neighborhood_id: visibility === "neighborhood" ? neighborhoodId : null,
         visibility, status: "published"
       });
       if (insertError) {
@@ -269,7 +269,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
         <label style={{ ...secondary, display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
           <MapPin size={16} /> Diffusion
           <select value={visibility} onChange={e => setVisibility(e.target.value as "city" | "neighborhood")} style={{ border: 0, background: "transparent", color: "inherit", font: "inherit", maxWidth: 125 }}>
-            <option value="city">Bouaké</option><option value="neighborhood" disabled={!neighborhoodId}>Mon quartier</option>
+            <option value="city">{city || "Votre ville"}</option><option value="neighborhood" disabled={!neighborhoodId}>Mon quartier</option>
           </select>
         </label>
       </div>
@@ -278,7 +278,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       </button>
     </div>
     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 8, ...muted }}>
-      <span>{profile?.display_name || "Membre KOUMA"} · {visibility === "city" ? "Visible à Bouaké" : "Visible dans votre quartier"}</span><span>{body.length}/3000</span>
+      <span>{profile?.display_name || "Membre KOUMA"} · {visibility === "city" ? "Visible à {city || "votre ville"}" : "Visible dans votre quartier"}</span><span>{body.length}/3000</span>
     </div>
     {notice && <p role="status" style={{ color: "#166534", fontSize: 13, marginBottom: 0 }}>{notice}</p>}
     {error && <p role="alert" style={{ color: "#b91c1c", fontSize: 13, marginBottom: 0 }}>{error}</p>}
@@ -310,7 +310,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <strong style={{ display: "block", color: "#172033" }}>{author}</strong>
-            <small style={muted}>@{post.profiles?.username || "membre"} · {post.visibility === "city" ? "Bouaké" : "Mon quartier"} · {new Date(post.created_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</small>
+            <small style={muted}>@{post.profiles?.username || "membre"} · {post.visibility === "city" ? (post.city || city) : "Mon quartier"} · {new Date(post.created_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</small>
           </div>
         </div>
         {post.body && <p style={{ color: "#263445", lineHeight: 1.6, whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: "13px 0" }}>{post.body}</p>}
