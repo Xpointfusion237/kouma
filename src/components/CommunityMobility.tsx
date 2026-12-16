@@ -29,7 +29,7 @@ const field = { width: "100%", minWidth: 0, minHeight: 42, padding: "10px 12px",
 const primary = { minHeight: 40, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "9px 13px", border: 0, borderRadius: 8, color: "#fff", background: "#1a4d8f", fontWeight: 700, cursor: "pointer" } as const;
 const muted = { color: "#687386", fontSize: 12, lineHeight: 1.6 };
 
-export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: Props) {
+export default function CommunityMobility({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {\n  const city = profileCity?.trim() || "Bouaké";
   const [reports, setReports] = useState<Report[]>([]);
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,7 +100,7 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
     const expires = new Date(Date.now() + Number(duration) * 3600000).toISOString();
     const { error: e1 } = await supabase.from("mobility_reports").insert({
       user_id: userId, report_type: reportType, title: title.trim(), description: description.trim() || null,
-      city: "Bouaké", neighborhood_id: scope === "neighborhood" ? neighborhoodId : null,
+      city, neighborhood_id: scope === "neighborhood" ? neighborhoodId : null,
       location_label: location.trim() || null, severity, expires_at: expires,
       // Approximation à ~100 m : évite de publier la position GPS exacte d'un membre.
       public_latitude: publicGps ? Number(publicGps.lat.toFixed(3)) : null,
@@ -137,7 +137,7 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
 
   return <section id="mobilite-communautaire" style={{ marginTop: 36, display: "grid", gap: 17 }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-      <div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".14em" }}>DÉPLACEMENTS · BOUAKÉ</span><h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Mobilité communautaire</h2><p style={{ ...muted, margin: 0 }}>Informations routières et disponibilités de transport partagées par les membres.</p></div>
+      <div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800, letterSpacing: ".14em" }}>DÉPLACEMENTS · {city.toLocaleUpperCase("fr")}</span><h2 style={{ margin: "7px 0 5px", color: "#172033", font: "800 26px Manrope, sans-serif" }}>Mobilité communautaire</h2><p style={{ ...muted, margin: 0 }}>Informations routières et disponibilités de transport partagées par les membres.</p></div>
       <button type="button" onClick={() => void load()} disabled={loading} style={{ ...primary, background: "#eef3f8", color: "#1a4d8f" }}><RefreshCw size={15} /> Actualiser</button>
     </div>
     <div style={{ padding: 12, borderRadius: 9, background: "#f1f6fb", color: "#40536b", fontSize: 12, lineHeight: 1.6 }}>Ces informations sont déclaratives et peuvent évoluer rapidement. Vérifiez les conditions sur place avant de vous déplacer. Une disponibilité publiée ne constitue pas une réservation de transport.</div>
@@ -153,7 +153,7 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin }: P
         </div>
         <label style={label}>Titre<input required minLength={5} maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex. Circulation ralentie sur…" style={field} /></label>
         <label style={label}>Détails facultatifs<textarea maxLength={1200} rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="Sens concerné, repère public, heure observée…" style={{ ...field, resize: "vertical" }} /></label>
-        <label style={label}>Lieu ou repère public<input maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="Ex. Carrefour de la mairie, Bouaké" style={field} /></label>
+        <label style={label}>Lieu ou repère public<input maxLength={160} value={location} onChange={e => setLocation(e.target.value)} placeholder="Ex. Carrefour de la mairie, votre ville" style={field} /></label>
         <div style={{ display: "grid", gap: 6 }}><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button type="button" onClick={capturePublicGps} style={{ ...primary, justifySelf: "start", background: publicGps ? "#edf8f1" : "#eef3f8", color: publicGps ? "#17633c" : "#1a4d8f" }}><MapPin size={15} /> {publicGps ? "Actualiser la position" : "Ajouter la position GPS du lieu"}</button>{publicGps && <button type="button" onClick={() => { setPublicGps(null); setGpsMessage("Position GPS retirée. Le signalement sera publié sans coordonnées."); }} style={{ ...primary, background: "#fff0f0", color: "#9b2626" }}>Retirer la position</button>}</div><small style={muted}>Facultatif. La position publiée est volontairement arrondie à environ 100 mètres pour limiter l'exposition de votre emplacement exact. Activez-la uniquement si vous êtes sur un lieu public, jamais à votre domicile.</small>{gpsMessage && <small role="status" style={muted}>{gpsMessage}</small>}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,180px),1fr))", gap: 10 }}>
           <label style={label}>Diffusion<select value={scope} onChange={e => setScope(e.target.value)} style={field}><option value="city">Toute la ville</option><option value="neighborhood" disabled={!neighborhoodId}>Mon quartier</option></select></label>
