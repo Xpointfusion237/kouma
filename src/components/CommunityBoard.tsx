@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Megaphone, RefreshCw, Send } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
-type Props = { userId: string; neighborhoodId: string | null; isModerator: boolean };
+type Props = { userId: string; neighborhoodId: string | null; isModerator: boolean; city?: string | null };
 type Item = { id: string; title: string; body?: string; description?: string; venue?: string; starts_at?: string; ends_at?: string; expires_at?: string; visibility: string; neighborhood_id: string | null; status: string; author_id: string; created_at?: string };
 const box: React.CSSProperties = { border: "1px solid #e2e8f0", borderRadius: 12, padding: 14, background: "#fff" };
 const field: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: 10, border: "1px solid #cbd5e1", borderRadius: 8, marginTop: 4 };
 const btn: React.CSSProperties = { border: 0, borderRadius: 8, padding: "9px 13px", background: "#1a4d8f", color: "#fff", fontWeight: 700, cursor: "pointer" };
 const muted: React.CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.5 };
 
-export default function CommunityBoard({ userId, neighborhoodId, isModerator }: Props) {
+export default function CommunityBoard({ userId, neighborhoodId, isModerator, city: profileCity }: Props) {\n const city = profileCity?.trim() || "Bouaké";
  const [tab,setTab]=useState<"announcements"|"events">("announcements");
  const [announcements,setAnnouncements]=useState<Item[]>([]);
  const [events,setEvents]=useState<Item[]>([]);
@@ -42,7 +42,7 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator }: 
  },[load]);
  async function submit(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();if(!supabase||busy)return;setBusy(true);setError("");setNotice("");
-  const common={author_id:userId,city:"Bouaké",neighborhood_id:visibility==="neighborhood"?neighborhoodId:null,visibility,status:"pending"};
+  const common={author_id:userId,city,neighborhood_id:visibility==="neighborhood"?neighborhoodId:null,visibility,status:"pending"};
   let result;
   if(tab==="announcements")result=await supabase.from("community_announcements").insert({...common,title:title.trim(),body:body.trim(),expires_at:new Date(Date.now()+30*86400000).toISOString()});
   else{
@@ -77,7 +77,7 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator }: 
  });
  return <section style={{...box,margin:"18px 0",padding:18}}>
   <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"center"}}>
-   <div><small style={{color:"#d97706",fontWeight:800,letterSpacing:1}}>VIE COMMUNAUTAIRE</small><h2 style={{margin:"5px 0",color:"#172033"}}>Annonces & événements</h2><p style={{...muted,margin:0}}>Informations locales, rencontres et activités de Bouaké.</p></div>
+   <div><small style={{color:"#d97706",fontWeight:800,letterSpacing:1}}>VIE COMMUNAUTAIRE</small><h2 style={{margin:"5px 0",color:"#172033"}}>Annonces & événements</h2><p style={{...muted,margin:0}}>Informations locales, rencontres et activités de {city}.</p></div>
    <button style={btn} onClick={()=>setForm(v=>!v)}><Send size={15}/> {form?"Fermer":"Proposer"}</button>
   </div>
   <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"14px 0"}}>
