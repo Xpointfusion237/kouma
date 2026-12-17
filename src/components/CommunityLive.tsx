@@ -32,6 +32,9 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   const [activeRoom, setActiveRoom] = useState<LiveRoom | null>(null);
   const [messages, setMessages] = useState<LiveMessage[]>([]);
   const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const [myRequestStatus, setMyRequestStatus] = useState<string | null>(null);
+  const [speakerBusy, setSpeakerBusy] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<"public" | "city">("public");
@@ -46,6 +49,10 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   const [notice, setNotice] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
+  const speakerPcRef = useRef<RTCPeerConnection | null>(null);
+  const viewerSessionRef = useRef<string | null>(null);
+  const speakerSubscribedRef = useRef<Set<string>>(new Set());
+  const speakerStreamRef = useRef<MediaStream | null>(null);
   const isHostRef = useRef(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -67,13 +74,15 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
 
   const loadRoomContent = useCallback(async (roomId: string) => {
     if (!supabase) return;
-    const [{ data: messageRows }, { data: requestRows }] = await Promise.all([
+    const [{ data: messageRows }, { data: requestRows }, { data: ownRequest }] = await Promise.all([
       supabase.from("community_live_messages").select("id,room_id,author_id,body,created_at").eq("room_id", roomId).order("created_at", { ascending: true }).limit(100),
-      supabase.from("community_live_join_requests").select("id,room_id,user_id,status,created_at").eq("room_id", roomId).eq("status", "pending").order("created_at", { ascending: true }).limit(30)
+      supabase.from("community_live_join_requests").select("id,room_id,user_id,status,created_at").eq("room_id", roomId).eq("status", "pending").order("created_at", { ascending: true }).limit(30),
+      supabase.from("community_live_join_requests").select("status").eq("room_id", roomId).eq("user_id", userId).maybeSingle()
     ]);
     setMessages((messageRows || []) as LiveMessage[]);
     setRequests((requestRows || []) as JoinRequest[]);
-  }, []);
+    setMyRequestStatus(ownRequest?.status || null);
+  }, [userId]);
 
   useEffect(() => { void loadRooms(); }, [loadRooms]);
   useEffect(() => {
@@ -94,7 +103,10 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
         const row = payload.new as LiveMessage;
         setMessages(current => current.some(item => item.id === row.id) ? current : [...current, row]);
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "community_live_join_requests", filter: "room_id=eq." + activeRoom.id }, () => void loadRoomContent(activeRoom.id))
+      .on("postgres_changes", { event: "*", schema: "public", table: "community_live_join_requests", filter: "room_id=eq." + activeRoom.id }, () => {
+        void loadRoomContent(activeRoom.id);
+        if (viewerSessionRef.current && pcRef.current) void subscribeSpeakerAudio(activeRoom.id, viewerSessionRef.current, pcRef.current);
+      })
       .subscribe();
     return () => { if (supabase) void supabase.removeChannel(channel); };
   }, [activeRoom?.id, loadRoomContent, loadRooms]);
@@ -177,6 +189,8 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
         setStream(new MediaStream(received.getTracks()));
       };
       const session = await invoke({ action: "viewer-session", roomId: room.id });
+      viewerSessionRef.current = session.sessionId;
+      speakerSubscribedRef.current.clear();
       const subscription = await invoke({ action: "subscribe", roomId: room.id, sessionId: session.sessionId });
       if (!subscription?.sessionDescription) throw new Error("Le flux vidéo n'est pas encore disponible.");
       await pc.setRemoteDescription(subscription.sessionDescription);
@@ -184,6 +198,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       await pc.setLocalDescription(answer);
       await waitForIce(pc);
       await invoke({ action: "renegotiate", roomId: room.id, sessionId: session.sessionId, sessionDescription: pc.localDescription });
+      await subscribeSpeakerAudio(room.id, session.sessionId, pc);
       pc.onconnectionstatechange = () => {
         if (pc?.connectionState === "failed") setError("Impossible de recevoir la vidéo. Réessayez avec une meilleure connexion.");
       };
@@ -193,6 +208,64 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       pc?.close(); pcRef.current = null; setStream(null);
       setError(err instanceof Error ? err.message : "Connexion au direct impossible.");
     } finally { setConnecting(false); }
+  }
+
+  async function subscribeSpeakerAudio(roomId: string, sessionId: string, peer: RTCPeerConnection) {
+    if (peer.signalingState !== "stable") return;
+    try {
+      const result = await invoke({ action: "speaker-subscribe", roomId, sessionId });
+      const speakers = Array.isArray(result.speakers) ? result.speakers as Array<{sessionId:string}> : [];
+      const fresh = speakers.filter(item => !speakerSubscribedRef.current.has(item.sessionId));
+      if (!fresh.length || !result.sessionDescription) return;
+      await peer.setRemoteDescription(result.sessionDescription);
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+      await waitForIce(peer);
+      await invoke({ action: "renegotiate", roomId, sessionId, sessionDescription: peer.localDescription });
+      fresh.forEach(item => speakerSubscribedRef.current.add(item.sessionId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Connexion audio des intervenants impossible.");
+    }
+  }
+
+  async function startSpeaking() {
+    if (!activeRoom || !myRequestStatus || myRequestStatus !== "approved" || speakerBusy) return;
+    setSpeakerBusy(true); setError("");
+    let local: MediaStream | null = null;
+    let peer: RTCPeerConnection | null = null;
+    try {
+      local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
+      const session = await invoke({ action: "speaker-session", roomId: activeRoom.id });
+      peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] });
+      speakerPcRef.current = peer;
+      const audioTrack = local.getAudioTracks()[0];
+      if (!audioTrack) throw new Error("Aucun microphone détecté.");
+      peer.addTransceiver(audioTrack, { direction: "sendonly" });
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await waitForIce(peer);
+      const mid = peer.getTransceivers().find(t => t.sender.track?.kind === "audio")?.mid;
+      if (!mid) throw new Error("Piste microphone indisponible.");
+      const published = await invoke({ action: "speaker-publish", roomId: activeRoom.id, sessionId: session.sessionId, sessionDescription: peer.localDescription, tracks: [{ mid, trackName: "microphone" }] });
+      if (!published?.sessionDescription) throw new Error("Le serveur n'a pas confirmé votre micro.");
+      await peer.setRemoteDescription(published.sessionDescription);
+      speakerStreamRef.current = local;
+      setSpeaking(true);
+      setNotice("Votre micro est actif. Vous pouvez intervenir.");
+    } catch (err) {
+      peer?.close(); speakerPcRef.current = null;
+      local?.getTracks().forEach(track => track.stop());
+      setError(err instanceof Error ? err.message : "Activation du micro impossible.");
+    } finally { setSpeakerBusy(false); }
+  }
+
+  function stopSpeaking() {
+    speakerPcRef.current?.getSenders().forEach(sender => sender.track?.stop());
+    speakerPcRef.current?.close();
+    speakerPcRef.current = null;
+    speakerStreamRef.current?.getTracks().forEach(track => track.stop());
+    speakerStreamRef.current = null;
+    setSpeaking(false);
   }
 
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
@@ -235,6 +308,9 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     try {
       if (isHostRef.current || isModerator) await invoke({ action: "end", roomId: activeRoom.id });
       pcRef.current?.close(); pcRef.current = null;
+      stopSpeaking();
+      viewerSessionRef.current = null;
+      speakerSubscribedRef.current.clear();
       stream?.getTracks().forEach(track => track.stop());
       setStream(null); setActiveRoom(null); setMessages([]); setRequests([]);
       setNotice("Le direct est terminé.");
@@ -300,9 +376,15 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
               <input value={draft} onChange={e => setDraft(e.target.value)} maxLength={500} placeholder="Écrire un commentaire…" style={{ minWidth: 0, flex: 1, padding: 10, border: "1px solid #dce4ee", borderRadius: 9, font: "inherit" }}/>
               <button style={primary} aria-label="Envoyer"><Send size={16}/></button>
             </form>
-            {!isHost && <div style={{ display: "flex", gap: 7, marginTop: 8 }}>
+            {!isHost && <div style={{ display: "flex", gap: 7, marginTop: 8, flexWrap: "wrap" }}>
               <button onClick={reactToLive} style={secondary}><Heart size={15}/> Réagir</button>
-              <button onClick={requestToSpeak} style={secondary}><Hand size={15}/> Demander la parole</button>
+              {!myRequestStatus && <button onClick={requestToSpeak} style={secondary}><Hand size={15}/> Demander la parole</button>}
+              {myRequestStatus === "pending" && <span style={{ ...mutedText, alignSelf: "center" }}>Demande en attente de validation</span>}
+              {myRequestStatus === "approved" && <button onClick={() => speaking ? stopSpeaking() : void startSpeaking()} style={speaking ? { ...secondary, color: "#b42318" } : primary} disabled={speakerBusy}>
+                {speakerBusy ? <LoaderCircle size={15}/> : speaking ? <MicOff size={15}/> : <Mic size={15}/>}
+                {speakerBusy ? "Activation…" : speaking ? "Quitter le micro" : "Activer mon micro"}
+              </button>}
+              {myRequestStatus === "rejected" && <span style={{ ...mutedText, alignSelf: "center" }}>Demande refusée</span>}
             </div>}
           </div>
         </div>
