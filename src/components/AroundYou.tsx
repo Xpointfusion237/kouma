@@ -167,7 +167,6 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
     ];
     mapped.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
     setPlaces(mapped);
-    setNeighborhoods(areas.data || []);
     setLoading(false);
   }, []);
 
