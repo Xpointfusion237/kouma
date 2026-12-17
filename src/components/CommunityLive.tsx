@@ -387,7 +387,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     </section>}
 
     {activeRoom && <section style={{ ...panel, padding: 0, overflow: "hidden" }}>
-      {isHost && <audio ref={hostSpeakerAudioRef} autoPlay controls playsInline style={{ width: "100%", padding: 8, background: "#f4f7fb" }}/>
+      {isHost && <audio ref={hostSpeakerAudioRef} autoPlay controls playsInline style={{ width: "100%", padding: 8, background: "#f4f7fb" }}/>}
       <div style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 9, borderBottom: "1px solid #e7edf4" }}>
         <span style={{ width: 9, height: 9, borderRadius: 20, background: "#e34b4b" }}/><strong style={{ color: "#172b45", flex: 1 }}>{activeRoom.title}</strong><span style={mutedText}>{activeRoom.city}</span>
         <button onClick={endBroadcast} style={{ ...secondary, color: "#b42318", padding: "7px 10px" }} disabled={busy}><Square size={14}/> {isHost || isModerator ? "Terminer" : "Quitter"}</button>
