@@ -260,7 +260,12 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
 
   const visible = useMemo(() => {
     const selectedCity = (profileCity || "Bouaké").trim().toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
-    const filtered = places.filter(p => (filter === "all" || p.kind === filter) && (!neighborhoodId || p.neighborhoodId === neighborhoodId || (!p.neighborhoodId && (p.city || "").trim().toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "") === selectedCity)));
+    const filtered = places.filter(p => {
+      if (filter !== "all" && p.kind !== filter) return false;
+      const placeCity = (p.city || "").trim().toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      // La ville du profil est le périmètre principal ; on conserve aussi les ressources du quartier exact si leur ville est absente.
+      return placeCity === selectedCity || Boolean(neighborhoodId && p.neighborhoodId === neighborhoodId && !placeCity);
+    });
     if (!gps) return filtered;
     return filtered.sort((a, b) => {
       const da = distanceKm(gps, a);
