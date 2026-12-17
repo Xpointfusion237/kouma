@@ -105,20 +105,30 @@ with check (
 );
 
 drop policy if exists "Members mark received messages read" on public.messages;
-create policy "Members mark received messages read" on public.messages
-for update to authenticated
-using (
-  private.is_kouma_conversation_member(conversation_id)
-  and sender_id <> (select auth.uid())
-)
-with check (
-  private.is_kouma_conversation_member(conversation_id)
-  and sender_id <> (select auth.uid())
-);
+
+create or replace function public.mark_kouma_messages_read(p_conversation_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if not private.is_kouma_conversation_member(p_conversation_id) then
+    raise exception 'Conversation inaccessible';
+  end if;
+  update public.messages
+  set read_at = now()
+  where conversation_id = p_conversation_id
+    and sender_id <> (select auth.uid())
+    and read_at is null;
+end;
+$;
+revoke all on function public.mark_kouma_messages_read(uuid) from public;
+grant execute on function public.mark_kouma_messages_read(uuid) to authenticated;
 
 grant select, insert on public.conversations to authenticated;
 grant select, insert, update on public.conversation_members to authenticated;
-grant select, insert, update on public.messages to authenticated;
+grant select, insert on public.messages to authenticated;
 
 -- Activer les événements temps réel sans ajouter deux fois les mêmes tables.
 do $$
