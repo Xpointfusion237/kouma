@@ -4,7 +4,6 @@ import { Activity, Compass, MapPin, Navigation, RefreshCw, Store, Wrench, AlertT
 import { supabase } from "../lib/supabase";
 import { startNativeMeshDiscovery, stopNativeMeshDiscovery, getNativeMeshDiscoveryState, onNativeMeshPeer, onNativeMeshError, type NativeMeshPeer } from "../lib/nativeMesh";
 
-type Neighborhood = { id: string; name: string; city: string; country_code: string };
 type Place = { id: string; title: string; detail: string; area: string; city?: string | null; neighborhoodId: string | null; avatarUrl?: string | null; kind: "shop" | "product" | "service" | "alert" | "mobility" | "solidarity" | "opportunity" | "member" | "announcement" | "event"; createdAt?: string; tag?: string; latitude?: number | null; longitude?: number | null };
 type Props = { neighborhoodId: string | null; city?: string | null; compact?: boolean };
 
@@ -77,7 +76,6 @@ function distanceLabel(place: Place, distance: number) {
 
 export default function AroundYou({ neighborhoodId, city: profileCity, compact = false }: Props) {
   const [places, setPlaces] = useState<Place[]>([]);
-  const [neighborhoods, setNeighborhoods] = useState<Neighborhood[]>([]);
   const [filter, setFilter] = useState<(typeof kinds)[number]["id"]>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
