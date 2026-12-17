@@ -359,6 +359,7 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
   const mapPlaces = visible.filter(place => place.kind !== "member" && Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
     && (place.latitude as number) >= south && (place.latitude as number) <= north
     && (place.longitude as number) >= west && (place.longitude as number) <= east);
+  const listedPlaces = visible.filter(place => place.kind !== "member");
   const selectedPlace = visible.find(place => place.id === selectedPlaceId) || null;
   const mercatorY = (latitude: number) => Math.log(Math.tan(Math.PI / 4 + latitude * Math.PI / 360));
   const markerPosition = (place: Place) => ({
@@ -445,19 +446,15 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
         })}
       </div>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{places.length} ressource(s) disponible(s)</span><span style={{ ...muted, background: "#eaf2fb", padding: "5px 9px", borderRadius: 20 }}>{memberLocations.length} Koumayeur(s) repéré(s) sur la carte · {memberGpsLocations.length} GPS partagé(s)</span>
-      </div>
-
       {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
-      {loading ? <p style={muted}>Chargement des ressources…</p> : visible.length === 0 ? (
+      {loading ? <p style={muted}>Chargement des ressources…</p> : listedPlaces.length === 0 ? (
         <div style={{ padding: 16, borderRadius: 9, background: "#f8fafc", border: "1px dashed #cbd5e1" }}>
           <strong style={{ color: "#172033", fontSize: 14 }}>Aucune ressource publiée dans cette catégorie pour le moment.</strong>
           <p style={{ ...muted, margin: "5px 0 0" }}>Les commerces et prestataires apparaîtront après vérification. Les signalements expirés sont masqués.</p>
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 10 }}>
-          {visible.map(place => {
+          {listedPlaces.map(place => {
             const Icon = kinds.find(k => k.id === place.kind)?.icon || Activity;
             return <article key={place.kind + place.id} style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 13 }}>
               <div style={{ display: "flex", gap: 9, alignItems: "center" }}><span style={{ width: 34, height: 34, display: "grid", placeItems: "center", background: "#edf3fa", color: "#1a4d8f", borderRadius: 9 }}><Icon size={17} /></span><strong style={{ color: "#172033", fontSize: 14 }}>{place.title}</strong></div>
