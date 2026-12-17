@@ -226,7 +226,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     if (!supabase || !activeRoom || (activeRoom.host_id !== userId && !isModerator)) return;
     const { error: reviewError } = await supabase.from("community_live_join_requests").update({ status, reviewed_by: userId, reviewed_at: new Date().toISOString() }).eq("id", request.id);
     if (reviewError) setError("Impossible de traiter cette demande.");
-    else { setNotice(status === "approved" ? "Demande acceptée. L'accès micro sera activé dans une prochaine étape." : "Demande refusée."); await loadRoomContent(activeRoom.id); }
+    else { setNotice(status === "approved" ? "Demande acceptée. La prise de parole audio multi-intervenants n’est pas encore activée." : "Demande refusée."); await loadRoomContent(activeRoom.id); }
   }
 
   async function endBroadcast() {
@@ -307,7 +307,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
           </div>
         </div>
       </div>
-      {isHost && requests.length > 0 && <div style={{ padding: 14, borderTop: "1px solid #e7edf4" }}>
+      {(isHost || isModerator) && requests.length > 0 && <div style={{ padding: 14, borderTop: "1px solid #e7edf4" }}>
         <strong style={{ color: "#172b45" }}><Users size={16} style={{ verticalAlign: "middle" }}/> Demandes de prise de parole ({requests.length})</strong>
         {requests.map(request => <div key={request.id} style={{ display: "flex", alignItems: "center", gap: 8, paddingTop: 10, fontSize: 13 }}>
           <span style={{ flex: 1 }}>Membre {request.user_id.slice(0, 8)}</span>
