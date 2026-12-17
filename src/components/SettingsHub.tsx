@@ -30,7 +30,7 @@ const sections: { id: SettingsSection; label: string; description: string; icon:
   { id: "appearance", label: "Apparence", description: "Affichage de l’application", icon: Palette },
   { id: "accessibility", label: "Accessibilité", description: "Confort de lecture et mouvements", icon: Accessibility },
   { id: "data", label: "Données et stockage", description: "Utilisation et gestion des données", icon: Database },
-  { id: "security", label: "Sécurité", description: "Protection du compte", icon: ShieldCheck },
+  { id: "security", label: "Confiance & sécurité", description: "Signalements et protection de la communauté", icon: ShieldCheck },
   { id: "devices", label: "Appareils connectés", description: "Sessions et appareils", icon: Smartphone }
 ];
 
@@ -127,8 +127,8 @@ export default function SettingsHub({ accountLabel, isDiscoverable, onEditProfil
         </div>}
 
         {active === "security" && <div className="settings-option-list">
-          <button className="settings-option" type="button" onClick={onOpenSecurity}><span><strong>Ouvrir Confiance et sécurité</strong><small>Retrouver les outils de protection et de signalement disponibles.</small></span><ChevronRight size={18}/></button>
-          <div className="settings-honest-note"><LockKeyhole size={16}/> La gestion des appareils, la révocation de sessions et l’authentification à deux facteurs nécessitent encore leur intégration complète.</div>
+          <button className="settings-option" type="button" onClick={onOpenSecurity}><span><strong>Ouvrir l’espace Confiance & sécurité</strong><small>Consulter les outils de signalement et les dossiers accessibles.</small></span><ChevronRight size={18}/></button>
+          <div className="settings-honest-note"><LockKeyhole size={16}/> La protection du compte (authentification à deux facteurs, liste des sessions et déconnexion à distance) reste à intégrer. Cet espace concerne actuellement les signalements et la sécurité de la communauté.</div>
         </div>}
 
         {active === "devices" && <div className="settings-option-list">
