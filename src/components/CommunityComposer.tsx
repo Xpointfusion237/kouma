@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, Video, MapPin, Send, X, UserRound, LoaderCircle, RefreshCw, Heart, MessageCircle, Flag, Trash2, ShieldCheck } from "lucide-react";
+import { ImagePlus, Video, MapPin, Send, X, UserRound, LoaderCircle, RefreshCw, Heart, MessageCircle, Flag, Trash2, ShieldCheck, Share2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Profile = { display_name?: string | null; username?: string | null; avatar_path?: string | null };
@@ -172,6 +172,30 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     setCommentReactionBusy(null);
   }
 
+  async function sharePost(post: FeedPost) {
+    const url = `${window.location.origin}${window.location.pathname}#communaute`;
+    const excerpt = post.body.trim().slice(0, 240);
+    const shareData = {
+      title: "Publication sur KOUMA",
+      text: excerpt ? `${excerpt}${post.body.length > 240 ? "…" : ""} — sur KOUMA` : "Découvrez cette publication sur KOUMA.",
+      url
+    };
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share(shareData);
+        setNotice("Partage ouvert.");
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setNotice("Lien de la communauté copié. Le texte de la publication peut être partagé avec ce lien.");
+      } else {
+        setError("Le partage n'est pas pris en charge par ce navigateur.");
+      }
+    } catch (shareError) {
+      if (shareError instanceof Error && shareError.name === "AbortError") return;
+      setError("Impossible de partager cette publication. Réessayez.");
+    }
+  }
+
   async function reportPost(postId: string) {
     if (!supabase || reportBusy) return;
     setReportBusy(postId); setError("");
@@ -338,6 +362,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
             <Heart size={16} fill={reactions.some(r => r.post_id === post.id && r.user_id === userId) ? "currentColor" : "none"} /> J'aime · {reactions.filter(r => r.post_id === post.id).length}
           </button>
           <span style={{ ...muted, display: "inline-flex", alignItems: "center", gap: 5 }}><MessageCircle size={16} /> {comments.filter(x => x.post_id === post.id).length} commentaire(s)</span>
+          <button type="button" onClick={() => void sharePost(post)} style={secondary}><Share2 size={16}/> Partager</button>
         </div>
         <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           {comments.filter(x => x.post_id === post.id && !x.parent_comment_id).map(comment => <div key={comment.id} style={{ background: "#f5f7fa", borderRadius: 10, padding: "8px 11px" }}>
