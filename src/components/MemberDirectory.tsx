@@ -102,7 +102,7 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
    ? await supabase.from("member_follows").delete().eq("follower_id",userId).eq("following_id",member.id)
    : await supabase.from("member_follows").insert({follower_id:userId,following_id:member.id});
   if(result.error)setError("Impossible de modifier cet abonnement. Réessayez.");
-  else {setFollowing(v=>isFollowing?v.filter(id=>id!==member.id):[...v,member.id]);if(selected?.id===member.id)setSelectedFollowed(!isFollowing);await load();}
+  else {setFollowing(v=>isFollowing?v.filter(id=>id!==member.id):[...v,member.id]);if(selected?.id===member.id){setSelectedFollowed(!isFollowing);setSelectedFollowers(count=>Math.max(0,count+(isFollowing?-1:1)));}await load();}
   setBusy(false);
  }
 
