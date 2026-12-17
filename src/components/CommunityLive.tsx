@@ -56,6 +56,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   const hostSpeakerStreamRef = useRef<MediaStream | null>(null);
   const viewerSessionRef = useRef<string | null>(null);
   const speakerSubscribedRef = useRef<Set<string>>(new Set());
+  const speakerSubscriptionQueueRef = useRef<Promise<void>>(Promise.resolve());
   const speakerStreamRef = useRef<MediaStream | null>(null);
   const isHostRef = useRef(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -244,8 +245,8 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   }
 
   async function subscribeSpeakerAudio(roomId: string, sessionId: string, peer: RTCPeerConnection) {
-    if (peer.signalingState !== "stable") return;
-    try {
+    const operation = async () => {
+      if (peer.signalingState !== "stable" || peer.connectionState === "closed") return;
       const result = await invoke({ action: "speaker-subscribe", roomId, sessionId, excludeSessionIds: [...speakerSubscribedRef.current] });
       const speakers = Array.isArray(result.speakers) ? result.speakers as Array<{sessionId:string}> : [];
       const fresh = speakers.filter(item => !speakerSubscribedRef.current.has(item.sessionId));
@@ -256,9 +257,11 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       await waitForIce(peer);
       await invoke({ action: "renegotiate", roomId, sessionId, sessionDescription: peer.localDescription });
       fresh.forEach(item => speakerSubscribedRef.current.add(item.sessionId));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Connexion audio des intervenants impossible.");
-    }
+    };
+    const queued = speakerSubscriptionQueueRef.current.then(operation, operation);
+    speakerSubscriptionQueueRef.current = queued.then(() => undefined, () => undefined);
+    try { await queued; }
+    catch (err) { setError(err instanceof Error ? err.message : "Connexion audio des intervenants impossible."); }
   }
 
   async function startSpeaking() {
