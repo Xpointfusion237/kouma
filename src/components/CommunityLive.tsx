@@ -50,6 +50,9 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const speakerPcRef = useRef<RTCPeerConnection | null>(null);
+  const hostListenerPcRef = useRef<RTCPeerConnection | null>(null);
+  const hostListenerSessionRef = useRef<string | null>(null);
+  const hostSpeakerAudioRef = useRef<HTMLAudioElement>(null);
   const viewerSessionRef = useRef<string | null>(null);
   const speakerSubscribedRef = useRef<Set<string>>(new Set());
   const speakerStreamRef = useRef<MediaStream | null>(null);
@@ -109,6 +112,9 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       .on("postgres_changes", { event: "*", schema: "public", table: "community_live_join_requests", filter: "room_id=eq." + activeRoom.id }, () => {
         void loadRoomContent(activeRoom.id);
         if (viewerSessionRef.current && pcRef.current) void subscribeSpeakerAudio(activeRoom.id, viewerSessionRef.current, pcRef.current);
+        else if (isHostRef.current && hostListenerSessionRef.current && hostListenerPcRef.current) {
+          void subscribeSpeakerAudio(activeRoom.id, hostListenerSessionRef.current, hostListenerPcRef.current);
+        }
       })
       .subscribe();
     return () => { if (supabase) void supabase.removeChannel(channel); };
@@ -149,6 +155,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
         if (pc?.connectionState === "failed" || pc?.connectionState === "disconnected") setError("La connexion vidéo est instable. Vérifiez votre réseau.");
       };
       setNotice("Vous êtes en direct. Les membres peuvent maintenant vous rejoindre.");
+      void startHostSpeakerListening(room.id);
     } catch (err) {
       pc?.close(); pcRef.current = null;
       localStream?.getTracks().forEach(track => track.stop());
@@ -211,6 +218,25 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       pc?.close(); pcRef.current = null; setStream(null);
       setError(err instanceof Error ? err.message : "Connexion au direct impossible.");
     } finally { setConnecting(false); }
+  }
+
+  async function startHostSpeakerListening(roomId: string) {
+    try {
+      const session = await invoke({ action: "listener-session", roomId });
+      const peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] });
+      hostListenerPcRef.current = peer;
+      hostListenerSessionRef.current = session.sessionId;
+      peer.ontrack = event => {
+        const audioStream = new MediaStream([event.track]);
+        if (hostSpeakerAudioRef.current) {
+          hostSpeakerAudioRef.current.srcObject = audioStream;
+          void hostSpeakerAudioRef.current.play().catch(() => setNotice("Cliquez dans le direct pour activer l'écoute des intervenants."));
+        }
+      };
+      await subscribeSpeakerAudio(roomId, session.sessionId, peer);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Écoute des intervenants indisponible pour l'hôte.");
+    }
   }
 
   async function subscribeSpeakerAudio(roomId: string, sessionId: string, peer: RTCPeerConnection) {
@@ -311,6 +337,9 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     try {
       if (isHostRef.current || isModerator) await invoke({ action: "end", roomId: activeRoom.id });
       pcRef.current?.close(); pcRef.current = null;
+      hostListenerPcRef.current?.close(); hostListenerPcRef.current = null;
+      hostListenerSessionRef.current = null;
+      if (hostSpeakerAudioRef.current) hostSpeakerAudioRef.current.srcObject = null;
       stopSpeaking();
       viewerSessionRef.current = null;
       speakerSubscribedRef.current.clear();
@@ -352,6 +381,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     </section>}
 
     {activeRoom && <section style={{ ...panel, padding: 0, overflow: "hidden" }}>
+      {isHost && <audio ref={hostSpeakerAudioRef} autoPlay playsInline style={{ display: "none" }}/ >
       <div style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 9, borderBottom: "1px solid #e7edf4" }}>
         <span style={{ width: 9, height: 9, borderRadius: 20, background: "#e34b4b" }}/><strong style={{ color: "#172b45", flex: 1 }}>{activeRoom.title}</strong><span style={mutedText}>{activeRoom.city}</span>
         <button onClick={endBroadcast} style={{ ...secondary, color: "#b42318", padding: "7px 10px" }} disabled={busy}><Square size={14}/> {isHost || isModerator ? "Terminer" : "Quitter"}</button>
