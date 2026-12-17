@@ -476,8 +476,6 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
           })}
         </div>
       )}
-      <div style={{ marginTop: 16, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
-        <strong style={{ fontSize: 13, color: "#172033" }}>Quartiers vérifiés</strong>
-        <p style={{ ...muted, margin: "4px 0 9px" }}>Les quartier   </section>
+    </section>
   );
 }
