@@ -22,7 +22,7 @@ const kinds = [
 ] as const;
 
 const panel: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18 };
-const button: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 39, padding: "8px 12px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f", fontWeight: 700, cursor: "pointer" };
+const button: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 39, padding: "8px 12px", border: "1px solid rgba(26,77,143,.38)", borderRadius: 8, background: "transparent", color: "#1a4d8f", fontWeight: 700, cursor: "pointer", backdropFilter: "blur(5px)" };
 const muted: CSSProperties = { color: "#64748b", fontSize: 13, lineHeight: 1.55 };
 
 const AFRICAN_REFERENCE_POINTS: Record<string, { lat: number; lon: number }> = {
@@ -262,6 +262,7 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
     const selectedCity = (profileCity || "Bouaké").trim().toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
     const filtered = places.filter(p => {
       if (filter !== "all" && p.kind !== filter) return false;
+      if (p.kind === "member" && /xpointfusion\\.org|création site web et application mobile/i.test(`${p.title} ${p.detail}`)) return false;
       const placeCity = (p.city || "").trim().toLocaleLowerCase("fr").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
       // La ville du profil est le périmètre principal ; on conserve aussi les ressources du quartier exact si leur ville est absente.
       return placeCity === selectedCity || Boolean(neighborhoodId && p.neighborhoodId === neighborhoodId && !placeCity);
@@ -407,21 +408,20 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
           <span style={{ color: "#d97706", fontSize: 11, fontWeight: 800, letterSpacing: 1.2 }}>DÉCOUVERTE GÉOGRAPHIQUE</span>
           <h2 style={{ color: "#172033", fontSize: 24, margin: "6px 0" }}>Autour de vous</h2>
         </div>
-        <button style={button} onClick={() => void load()} disabled={loading}><RefreshCw size={16} /> Actualiser</button>
       </div>
 
       {gps && <div style={{ margin: "0 0 12px" }}><p style={{ ...muted, margin: "0 0 8px" }}>Choisissez votre mode de déplacement. Votre position sera transmise à OpenStreetMap uniquement à l’ouverture de l’itinéraire ; KOUMA ne l’enregistre pas.</p><label style={{ display: "inline-grid", gap: 5, color: "#344054", fontSize: 12, fontWeight: 700 }}>Mode de déplacement<select value={routeMode} onChange={e => setRouteMode(e.target.value as "car" | "bike" | "foot")} style={{ minHeight: 38, padding: "7px 10px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f" }}><option value="car">En voiture</option><option value="bike">À vélo</option><option value="foot">À pied</option></select></label></div>}
 
       <div className="kouma-live-map">
         <iframe title="Carte OpenStreetMap des membres KOUMA en Afrique" src={mapUrl} loading="lazy" />
-        <div style={{ position: "absolute", zIndex: 6, top: 12, left: 12, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 8, width: "min(230px, calc(100% - 24px))", padding: 10, border: "1px solid rgba(203,213,225,.9)", borderRadius: 10, background: "rgba(255,255,255,.96)", boxShadow: "0 3px 12px rgba(15,23,42,.18)" }}>
-          <button type="button" style={{ ...button, width: "100%", background: myLocationShared ? "#fff7ed" : "#1a4d8f", color: myLocationShared ? "#9a3412" : "#fff", borderColor: myLocationShared ? "#fed7aa" : "#1a4d8f" }} onClick={() => void togglePublicLocation()} disabled={locationBusy}>
+        <button type="button" onClick={() => void load()} disabled={loading} style={{ ...button, position: "absolute", zIndex: 7, top: 12, right: 12, minHeight: 36, background: "rgba(255,255,255,.18)", color: "#1a4d8f" }}><RefreshCw size={16} /> Actualiser</button>\n        <div style={{ position: "absolute", zIndex: 6, top: 12, left: 12, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 8, width: "min(230px, calc(100% - 24px))", padding: 10, border: "1px solid rgba(203,213,225,.55)", borderRadius: 10, background: "rgba(255,255,255,.22)", backdropFilter: "blur(5px)" }}>
+          <button type="button" style={{ ...button, width: "100%", background: "transparent", color: myLocationShared ? "#9a3412" : "#1a4d8f" }} onClick={() => void togglePublicLocation()} disabled={locationBusy}>
             <MapPin size={16} /> {locationBusy ? "Mise à jour…" : myLocationShared ? "Arrêter le partage GPS" : "Partager ma position GPS"}
           </button>
-          <button type="button" style={{ ...button, width: "100%", background: gps ? "#e8f1fb" : "#fff", color: "#1a4d8f", borderColor: "#1a4d8f" }} onClick={locate}>
+          <button type="button" style={{ ...button, width: "100%", background: "transparent", color: "#1a4d8f" }} onClick={locate}>
             <Navigation size={16} /> {gps ? "Actualiser ma position" : "Me localiser"}
           </button>
-          <button type="button" style={{ ...button, width: "100%", background: meshState === "running" ? "#fff7ed" : "#1a4d8f", color: meshState === "running" ? "#9a3412" : "#fff", borderColor: meshState === "running" ? "#fed7aa" : "#1a4d8f" }} onClick={() => void toggleMesh()} disabled={meshBusy}>
+          <button type="button" style={{ ...button, width: "100%", background: "transparent", color: meshState === "running" ? "#9a3412" : "#1a4d8f" }} onClick={() => void toggleMesh()} disabled={meshBusy}>
             <Activity size={16} /> {meshBusy ? "Connexion…" : meshState === "running" ? "Arrêter Mesh" : "Activer Mesh"}
           </button>
           {(gpsMessage || meshMessage) && <p role="status" style={{ ...muted, margin: 0, fontSize: 11 }}>{gpsMessage || meshMessage}</p>}
@@ -442,7 +442,7 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
         {kinds.map(item => {
           const Icon = item.icon;
           const active = filter === item.id;
-          return <button key={item.id} onClick={() => setFilter(item.id)} style={{ ...button, background: active ? "#1a4d8f" : "#fff", color: active ? "#fff" : "#334155", borderColor: active ? "#1a4d8f" : "#d5deea" }}><Icon size={15} />{item.label}</button>;
+          return <button key={item.id} onClick={() => setFilter(item.id)} style={{ ...button, background: "transparent", color: active ? "#1a4d8f" : "#334155", borderColor: active ? "#1a4d8f" : "rgba(213,222,234,.55)" }}><Icon size={15} />{item.label}</button>;
         })}
       </div>
 
@@ -463,7 +463,6 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
               <small style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 4 }}><MapPin size={13} />{place.area}</small>
               {gps && distanceKm(gps, place) !== null && <small style={{ color: "#1a4d8f", display: "block", marginTop: 5, fontWeight: 700 }}>{distanceLabel(place, distanceKm(gps, place)!)}</small>}
               {routeLink(place) && <a href={routeLink(place)!} target="_blank" rel="noreferrer" style={{ ...button, marginTop: 10, minHeight: 36, textDecoration: "none" }}><Route size={15} /> Calculer l’itinéraire</a>}
-              {place.kind !== "opportunity" && place.kind !== "member" && place.kind !== "product" && place.kind !== "announcement" && place.kind !== "event" && <button type="button" title="Ouvrir le formulaire de signalement privé" onClick={() => { window.dispatchEvent(new CustomEvent("kouma-report-target", { detail: { targetType: place.kind === "shop" ? "market_shop" : place.kind === "service" ? "service_provider" : place.kind === "alert" ? "community_alert" : place.kind === "mobility" ? "mobility_report" : "solidarity_post", targetId: place.id } })); document.getElementById("confiance-securite")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ ...button, marginTop: 9, minHeight: 36 }}><AlertTriangle size={14} /> Signaler cet élément</button>}
               {gps && !routeLink(place) && (place.kind === "shop" || place.kind === "service" || place.kind === "mobility") && <p style={{ ...muted, margin: "8px 0 0" }}>Position publique du lieu non renseignée.</p>}
             </article>;
           })}
