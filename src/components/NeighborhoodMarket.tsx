@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
-import { CheckCircle2, MapPin, PackagePlus, RefreshCw, Search, Send, ShieldCheck, Store } from "lucide-react";
+import { CheckCircle2, MapPin, PackagePlus, RefreshCw, Search, Send, ShieldCheck, Store, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Category = { id: string; name: string; slug: string };
 type Shop = { id: string; owner_id: string; name: string; description: string; category_id: string | null; city: string; neighborhood_id: string | null; location_label: string | null; verification_status: string; shop_status: string };
 type Product = { id: string; shop_id: string; category_id: string | null; name: string; description: string; price_xof: number; stock_status: string; quantity: number | null; condition: string; publication_status: string; image_paths: string[]; created_at: string };
 type Inquiry = { id: string; product_id: string; buyer_id: string; message: string; status: string; created_at: string };
+type PublicOwner = { displayName: string; username: string; avatarUrl: string | null };
 
 const card: CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 18 };
 const field: React.CSSProperties = { width: "100%", minWidth: 0, minHeight: 42, padding: "10px 12px", border: "1px solid #d7dee8", borderRadius: 8, color: "#172033", background: "#fff", font: "inherit" };
@@ -41,6 +42,7 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin, ci
   const [productCondition, setProductCondition] = useState("new");
   const [productImages, setProductImages] = useState<File[]>([]);
   const [signedImages, setSignedImages] = useState<Record<string, string>>({});
+  const [publicOwners, setPublicOwners] = useState<Record<string, PublicOwner>>({});
   const [contactProduct, setContactProduct] = useState<Product | null>(null);
   const [contactMessage, setContactMessage] = useState("");
 
@@ -56,6 +58,19 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin, ci
     const firstError = c.error || s.error || p.error || i.error;
     if (firstError) setError("Certaines données du marché n'ont pas pu être chargées. Vérifiez les autorisations.");
     setCategories(c.data || []); setShops(s.data || []); setProducts(p.data || []); setInquiries(i.data || []);
+    const ownerIds = [...new Set((s.data || []).map((shop: any) => shop.owner_id).filter(Boolean))];
+    const nextOwners: Record<string, PublicOwner> = {};
+    if (ownerIds.length) {
+      const { data: profiles } = await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path").in("id", ownerIds);
+      const avatarPaths = [...new Set((profiles || []).map((profile: any) => profile.avatar_path).filter(Boolean))] as string[];
+      const avatarUrls: Record<string, string> = {};
+      if (avatarPaths.length) {
+        const { data: signedAvatars } = await supabase.storage.from("kouma-avatars").createSignedUrls(avatarPaths, 3600);
+        (signedAvatars || []).forEach((item: any) => { if (item.path && item.signedUrl) avatarUrls[item.path] = item.signedUrl; });
+      }
+      (profiles || []).forEach((profile: any) => { nextOwners[profile.id] = { displayName: profile.display_name || profile.username || "Membre KOUMA", username: profile.username || "", avatarUrl: profile.avatar_path ? avatarUrls[profile.avatar_path] || null : null }; });
+    }
+    setPublicOwners(nextOwners);
     const paths = [...new Set((p.data || []).flatMap(item => item.image_paths || []))];
     if (paths.length) {
       const { data: signed } = await supabase.storage.from("kouma-market").createSignedUrls(paths, 3600);
@@ -231,6 +246,7 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin, ci
             {[...publicProducts].filter(p => !categoryFilter || p.category_id === categoryFilter).sort((a,b) => b.created_at.localeCompare(a.created_at)).slice(0,4).map(p => <button key={p.id} type="button" onClick={() => { setContactProduct(p); setContactMessage(""); }} style={{ minWidth: 0, padding: 8, textAlign: "left", border: "1px solid #e4eaf2", borderRadius: 10, background: "#fff", cursor: "pointer", color: "#172033" }}>
               {p.image_paths?.[0] && signedImages[p.image_paths[0]] ? <img src={signedImages[p.image_paths[0]]} alt={p.name} loading="lazy" style={{ width: "100%", height: 100, objectFit: "cover", borderRadius: 7 }} /> : <div style={{ height: 100, display: "grid", placeItems: "center", borderRadius: 7, color: "#1a4d8f", background: "#eaf1f9" }}><PackagePlus size={25} /></div>}
               <strong style={{ display: "block", marginTop: 7, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</strong>
+              {(() => { const shop = shops.find(item => item.id === p.shop_id); const owner = shop ? publicOwners[shop.owner_id] : null; return <span style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 5, color: "#64748b", fontSize: 10 }}>{owner?.avatarUrl ? <img src={owner.avatarUrl} alt="" style={{ width: 19, height: 19, borderRadius: "50%", objectFit: "cover" }} /> : <UserRound size={14} />} {owner?.displayName || "Vendeur KOUMA"}</span>; })()}
               <span style={{ display: "block", marginTop: 4, color: "#1a4d8f", fontSize: 12, fontWeight: 800 }}>{p.price_xof.toLocaleString("fr-FR")} FCFA</span>
             </button>)}
           </div>}
@@ -285,7 +301,8 @@ export default function NeighborhoodMarket({ userId, neighborhoodId, isAdmin, ci
             {visibleProducts.map(p => { const shop = shops.find(s => s.id === p.shop_id); const isPublic = p.publication_status === "published" && !!shop && shop.verification_status === "verified" && shop.shop_status === "active"; return <article key={p.id} style={{ border: "1px solid #e8edf3", borderRadius: 11, padding: 13 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><small style={{ color: "#1a4d8f", fontWeight: 700 }}>{categoryName(p.category_id)}</small>{!isPublic && <small style={{ color: "#8a5a12" }}>Brouillon</small>}</div>
               {p.image_paths?.[0] && signedImages[p.image_paths[0]] && <img src={signedImages[p.image_paths[0]]} alt={p.name} loading="lazy" style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 8, marginTop: 8 }} />}
-              <h3 style={{ margin: "8px 0 4px", fontSize: 14, color: "#172033" }}>{p.name}</h3><p style={{ ...muted, margin: "0 0 6px" }}>{shopNameFor(p.shop_id)}</p><p style={{ fontSize: 12, lineHeight: 1.5, color: "#4d596b", minHeight: 36 }}>{p.description || "Description non renseignée."}</p>
+              <h3 style={{ margin: "8px 0 4px", fontSize: 14, color: "#172033" }}>{p.name}</h3><p style={{ ...muted, margin: "0 0 6px" }}>{shopNameFor(p.shop_id)}</p>
+              {(() => { const owner = shop ? publicOwners[shop.owner_id] : null; return <div style={{ display: "flex", alignItems: "center", gap: 7, margin: "7px 0" }}>{owner?.avatarUrl ? <img src={owner.avatarUrl} alt="" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 28, height: 28, display: "grid", placeItems: "center", borderRadius: "50%", background: "#eaf1f9", color: "#1a4d8f" }}><UserRound size={15} /></span>}<span style={{ fontSize: 11, color: "#475467" }}><strong style={{ display: "block", color: "#172033" }}>{owner?.displayName || "Vendeur KOUMA"}</strong>{owner?.username ? `@${owner.username}` : "Profil public non renseigné"}</span></div>; })()}<p style={{ fontSize: 12, lineHeight: 1.5, color: "#4d596b", minHeight: 36 }}>{p.description || "Description non renseignée."}</p>
               <strong style={{ display: "block", fontSize: 17, color: "#1a4d8f" }}>{p.price_xof.toLocaleString("fr-FR")} FCFA</strong>
               <small style={{ display: "block", marginTop: 5, color: "#687386" }}>{p.condition === "new" ? "Neuf" : p.condition === "used" ? "Occasion" : "Reconditionné"} · {p.stock_status === "out_of_stock" ? "Rupture" : p.stock_status === "limited" ? "Stock limité" : p.stock_status === "on_order" ? "Sur commande" : "Disponible"}</small>
               {isPublic && shop?.owner_id !== userId && (inquiryForProduct(p.id)
