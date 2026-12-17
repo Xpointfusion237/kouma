@@ -880,3 +880,26 @@ a { color: inherit; text-decoration: none; }
   .kouma-composer-card button { min-height:33px; padding:7px 9px !important; }
   .kouma-feed-post { padding:13px !important; }
 }
+
+
+/* Finition des découvertes et profils sur la page d'accueil */
+.kouma-trends-home { border-radius:15px; padding:17px; }
+.kouma-trend-card { position:relative; display:flex; flex-direction:column; flex:0 0 238px; min-height:292px; padding:0 13px 13px; overflow:hidden; background:#fff; }
+.kouma-trend-card .trending-card-image { display:block; width:calc(100% + 26px); height:112px; margin:0 -13px 11px; object-fit:cover; background:#f1f4f8; }
+.kouma-trend-card .trending-card-top { min-height:34px; }
+.kouma-trend-card h3 { margin:9px 0 5px; font-size:13px; line-height:1.35; }
+.kouma-trend-card p { min-height:58px; font-size:10px; line-height:1.5; }
+.kouma-trend-card a { margin-top:auto; padding-top:10px; }
+.kouma-member-directory { border-radius:15px !important; box-shadow:0 2px 9px rgba(17,39,70,.035); }
+.kouma-member-card { min-width:0; background:#fff; transition:border-color .16s ease,transform .16s ease,box-shadow .16s ease; }
+.kouma-member-card:hover { border-color:#aebfd4 !important; transform:translateY(-2px); box-shadow:0 5px 14px rgba(17,39,70,.055); }
+.kouma-member-card > button:first-child { min-height:44px; }
+.kouma-member-card > p { font-size:11px; line-height:1.45; }
+.kouma-member-card button:last-child { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+@media(max-width:520px) {
+ .kouma-trends-home { padding:12px; }
+ .kouma-trend-card { flex-basis:218px; min-height:282px; }
+ .kouma-trend-card .trending-card-image { height:104px; }
+ .kouma-member-directory { padding:13px !important; }
+ .kouma-member-card { padding:10px !important; }
+}
