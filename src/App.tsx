@@ -650,6 +650,12 @@ export default function App() {
                 <button type="button" className="hero-cta" onClick={() => navigateToView("autour-de-vous")}>Découvrir autour de vous <ArrowRight size={16} /></button>
               </div>
             </section>
+            <nav className="home-shortcuts" aria-label="Accès rapides">
+              <button type="button" onClick={() => navigateToView("communaute")}><span className="home-shortcut-icon"><Activity size={18} /></span><span><strong>Publier</strong><small>Partager avec la ville</small></span><ArrowRight size={15} /></button>
+              <button type="button" onClick={() => navigateToView("marche-quartier")}><span className="home-shortcut-icon"><ShoppingBag size={18} /></span><span><strong>Marché</strong><small>Produits et commerces</small></span><ArrowRight size={15} /></button>
+              <button type="button" onClick={() => navigateToView("entraide")}><span className="home-shortcut-icon"><HandHeart size={18} /></span><span><strong>Entraide</strong><small>Donner ou demander de l’aide</small></span><ArrowRight size={15} /></button>
+              <button type="button" onClick={() => navigateToView("services")}><span className="home-shortcut-icon"><Wrench size={18} /></span><span><strong>Services</strong><small>Trouver un professionnel</small></span><ArrowRight size={15} /></button>
+            </nav>
             <div className="home-columns">
               <section className="home-main-column" aria-label="Fil communautaire">
                 <TrendingNow />
