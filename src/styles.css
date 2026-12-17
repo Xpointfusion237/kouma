@@ -953,3 +953,22 @@ a { color: inherit; text-decoration: none; }
   height: 100%;
   border: 0;
 }
+
+/* Espace Paramètres */
+.settings-hub { display:grid; gap:16px; }
+.settings-intro { padding:20px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+.settings-intro h2 { margin:6px 0; color:#172033; font:800 21px "Manrope",sans-serif; }
+.settings-intro p { max-width:650px; margin:0; color:#718096; font-size:12px; line-height:1.6; }
+.settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.settings-card { display:flex; align-items:center; gap:12px; min-width:0; padding:16px; border:1px solid #e2e8f0; border-radius:11px; background:#fff; color:#172033; text-align:left; cursor:pointer; transition:border-color .18s,transform .18s; }
+.settings-card:hover { border-color:#9bb8dc; transform:translateY(-1px); }
+.settings-card-icon { width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:10px; color:#1a4d8f; background:#edf3fa; }
+.settings-card > span:nth-child(2) { display:grid; gap:5px; flex:1; min-width:0; }
+.settings-card strong { font-size:12px; }
+.settings-card small { color:#778398; font-size:10px; line-height:1.5; }
+.settings-card > svg { flex:none; color:#8b98aa; }
+.settings-account-note { display:grid; gap:5px; padding:15px 17px; border:1px solid #e2e8f0; border-radius:11px; background:#f8fafc; }
+.settings-account-note strong { color:#172033; font-size:11px; }
+.settings-account-note span { color:#1a4d8f; font-size:12px; font-weight:700; overflow-wrap:anywhere; }
+.settings-account-note small { color:#778398; font-size:10px; }
+@media(max-width:600px) { .settings-grid { grid-template-columns:1fr; } .settings-intro { padding:16px; } }
