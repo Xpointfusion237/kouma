@@ -664,7 +664,7 @@ export default function App() {
           </>}
 
           {activeView !== "accueil" && <section className="workspace-page">
-            <div className="workspace-heading">
+            {activeView !== "autour-de-vous" && <div className="workspace-heading">
               <span className="eyebrow">ESPACE KOUMA</span>
               <h1>{({
                 messages:"Messages",notifications:"Centre de notifications",
@@ -675,7 +675,7 @@ export default function App() {
                 mesh:"Mesh communautaire","kouma-ai":"KOUMA AI"
               } as Record<string,string>)[activeView] || "Espace KOUMA"}</h1>
               <p>Un espace dédié. Retrouvez ici les outils et les informations de cette rubrique.</p>
-            </div>
+            </div>}
             {activeView === "autour-de-vous" && <AroundYou neighborhoodId={profile.neighborhood_id || null} />}
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
             {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
