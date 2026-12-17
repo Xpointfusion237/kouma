@@ -15,6 +15,14 @@ type Props = {
   onOpenSecurity: () => void;
 };
 
+function getCurrentDeviceLabel() {
+  if (typeof navigator === "undefined") return "Appareil actuel";
+  const ua = navigator.userAgent;
+  const platform = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Macintosh|Mac OS/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "Appareil";
+  const browser = /Edg\//i.test(ua) ? "Microsoft Edge" : /OPR\//i.test(ua) ? "Opera" : /Chrome\//i.test(ua) ? "Google Chrome" : /Firefox\//i.test(ua) ? "Firefox" : /Safari\//i.test(ua) ? "Safari" : "Navigateur";
+  return platform + " · " + browser;
+}
+
 const sections: { id: SettingsSection; label: string; description: string; icon: typeof UserRound }[] = [
   { id: "account", label: "Compte", description: "Profil et informations personnelles", icon: UserRound },
   { id: "privacy", label: "Confidentialité", description: "Visibilité et présence sur KOUMA", icon: Eye },
@@ -31,6 +39,7 @@ export default function SettingsHub({ accountLabel, isDiscoverable, onEditProfil
   const [darkMode, setDarkMode] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [compactView, setCompactView] = useState(false);
+  const currentDeviceLabel = getCurrentDeviceLabel();
 
   useEffect(() => {
     try {
@@ -109,7 +118,7 @@ export default function SettingsHub({ accountLabel, isDiscoverable, onEditProfil
         </div>}
 
         {active === "devices" && <div className="settings-option-list">
-          <div className="settings-status-card"><span className="settings-status-symbol"><Smartphone size={19}/></span><div><strong>Appareil utilisé actuellement</strong><p>{accountLabel}</p></div><span className="settings-status-pill">Actif</span></div>
+          <div className="settings-status-card"><span className="settings-status-symbol"><Smartphone size={19}/></span><div><strong>Appareil utilisé actuellement</strong><p>{currentDeviceLabel}</p></div><span className="settings-status-pill">Actif</span></div>
           <div className="settings-honest-note"><Info size={16}/> La liste des autres appareils, leur localisation approximative et la déconnexion à distance ne sont pas encore disponibles.</div>
         </div>}
       </div>
