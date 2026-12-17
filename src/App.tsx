@@ -678,7 +678,7 @@ export default function App() {
               } as Record<string,string>)[activeView] || "Espace KOUMA"}</h1>
               <p>Un espace dédié. Retrouvez ici les outils et les informations de cette rubrique.</p>
             </div>}
-            {activeView === "autour-de-vous" && <AroundYou neighborhoodId={profile.neighborhood_id || null} />}
+            {activeView === "autour-de-vous" && <AroundYou neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
             {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
             {activeView === "annonces-evenements" && <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} />}
