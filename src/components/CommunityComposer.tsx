@@ -48,6 +48,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   const [notice, setNotice] = useState("");
   const imageInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
+  const openedPostRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase) { setLoading(false); setError("Le service de publications est indisponible."); return; }
@@ -113,6 +114,17 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     return () => { if (supabase) void supabase.removeChannel(channel); };
   }, [load]);
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedPost = params.get("publication");
+    if (!requestedPost || loading || openedPostRef.current === requestedPost) return;
+    if (!posts.some(post => post.id === requestedPost)) return;
+    const target = document.getElementById(`publication-${requestedPost}`);
+    if (!target) return;
+    openedPostRef.current = requestedPost;
+    window.setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+  }, [loading, posts]);
+
+  useEffect(() => {
     if (!file) { setPreview(""); return; }
     const url = URL.createObjectURL(file);
     setPreview(url);
@@ -175,7 +187,10 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   }
 
   async function sharePost(post: FeedPost) {
-    const url = `${window.location.origin}${window.location.pathname}#communaute`;
+    const shareUrl = new URL(window.location.href);
+    shareUrl.searchParams.set("publication", post.id);
+    shareUrl.hash = "communaute";
+    const url = shareUrl.toString();
     const excerpt = post.body.trim().slice(0, 240);
     const shareData = {
       title: "Publication sur KOUMA",
@@ -331,7 +346,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     {!loading && posts.map(post => {
       const author = post.profiles?.display_name || "Membre KOUMA";
       const avatar = avatarUrls[post.author_id];
-      return <article key={post.id} className="kouma-feed-post" style={panel}>
+      return <article key={post.id} id={`publication-${post.id}`} className="kouma-feed-post" style={{ ...panel, scrollMarginTop: 90 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ width: 40, height: 40, flex: "0 0 40px", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center", background: "#eaf0f7", color: "#1a4d8f" }}>
             {avatar ? <img src={avatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserRound size={20} />}
