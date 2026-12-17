@@ -431,7 +431,6 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
 
       <div className="kouma-live-map">
         <iframe title="Carte OpenStreetMap des membres KOUMA en Afrique" src={mapUrl} loading="lazy" />
-        <div className="kouma-map-label"><MapPin size={14} /> KOUMAYEURS · AFRIQUE</div>
         {[...mapPlaces, ...memberLocations].map((place, index) => {
           const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
           return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 15}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 15}px` : undefined }} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={gps && distanceKm(gps, place) !== null ? `${place.title} · ${distanceLabel(place, distanceKm(gps, place)!)}` : `${place.title} · ${place.tag || "Position de ville"}`}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
@@ -452,7 +451,6 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{places.length} ressource(s) disponible(s)</span><span style={{ ...muted, background: "#eaf2fb", padding: "5px 9px", borderRadius: 20 }}>{memberLocations.length} Koumayeur(s) repéré(s) sur la carte · {memberGpsLocations.length} GPS partagé(s)</span>
-        <span style={{ ...muted, background: "#f1f5f9", padding: "5px 9px", borderRadius: 20 }}>{neighborhoods.length} quartier(s) vérifié(s)</span>
       </div>
 
       {error && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{error}</p>}
@@ -480,11 +478,6 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
       )}
       <div style={{ marginTop: 16, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
         <strong style={{ fontSize: 13, color: "#172033" }}>Quartiers vérifiés</strong>
-        <p style={{ ...muted, margin: "4px 0 9px" }}>Les quartiers validés sont affichés par ville et par pays. Les limites officielles ne sont pas encore disponibles sur la carte.</p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-          {neighborhoods.slice(0, 60).map(n => <a key={n.id} href={"https://www.openstreetmap.org/search?query=" + encodeURIComponent([n.name, n.city, n.country_code].filter(Boolean).join(", "))} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#1a4d8f", textDecoration: "none", background: "#f1f5f9", borderRadius: 20, padding: "5px 9px" }}>{n.name} · {n.city}</a>)}
-        </div>
-      </div>
-    </section>
+        <p style={{ ...muted, margin: "4px 0 9px" }}>Les quartier   </section>
   );
 }
