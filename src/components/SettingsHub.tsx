@@ -39,6 +39,8 @@ export default function SettingsHub({ accountLabel, isDiscoverable, onEditProfil
   const [darkMode, setDarkMode] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [compactView, setCompactView] = useState(false);
+  const [textScale, setTextScale] = useState<"normal" | "large" | "xlarge">("normal");
+  const [highContrast, setHighContrast] = useState(false);
   const currentDeviceLabel = getCurrentDeviceLabel();
 
   useEffect(() => {
@@ -46,16 +48,22 @@ export default function SettingsHub({ accountLabel, isDiscoverable, onEditProfil
       const dark = localStorage.getItem("kouma-pref-dark") === "true";
       const reduced = localStorage.getItem("kouma-pref-reduced-motion") === "true";
       const compact = localStorage.getItem("kouma-pref-compact") === "true";
+      const scale = localStorage.getItem("kouma-pref-text-size");
+      const contrast = localStorage.getItem("kouma-pref-high-contrast") === "true";
       setDarkMode(dark);
       setReducedMotion(reduced);
       setCompactView(compact);
+      setTextScale(scale === "large" || scale === "xlarge" ? scale : "normal");
+      setHighContrast(contrast);
       document.documentElement.dataset.koumaTheme = dark ? "dark" : "light";
       document.documentElement.classList.toggle("kouma-reduced-motion", reduced);
       document.documentElement.classList.toggle("kouma-compact", compact);
+      document.documentElement.dataset.koumaTextSize = scale === "large" || scale === "xlarge" ? scale : "normal";
+      document.documentElement.classList.toggle("kouma-high-contrast", contrast);
     } catch { /* Les préférences restent simplement locales si le stockage est indisponible. */ }
   }, []);
 
-  function savePreference(key: string, value: boolean) {
+  function savePreference(key: string, value: boolean | string) {
     try { localStorage.setItem(key, String(value)); } catch { /* Stockage local indisponible. */ }
   }
 
@@ -104,7 +112,13 @@ export default function SettingsHub({ accountLabel, isDiscoverable, onEditProfil
 
         {active === "accessibility" && <div className="settings-option-list">
           <div className="settings-toggle-row"><span className="settings-toggle-icon"><Accessibility size={18}/></span><span><strong>Réduire les animations</strong><small>Limite les mouvements décoratifs compatibles.</small></span><button type="button" role="switch" aria-checked={reducedMotion} className={reducedMotion ? "settings-switch on" : "settings-switch"} onClick={() => { const next = !reducedMotion; setReducedMotion(next); savePreference("kouma-pref-reduced-motion", next); document.documentElement.classList.toggle("kouma-reduced-motion", next); }}><span/></button></div>
-          <div className="settings-honest-note"><Info size={16}/> Les options de taille du texte et de contraste renforcé restent à intégrer.</div>
+          <div className="settings-accessibility-control">
+            <div><strong>Taille du texte</strong><small>Adaptez la lecture à votre confort.</small></div>
+            <div className="settings-text-size-options" role="group" aria-label="Taille du texte">
+              {(["normal", "large", "xlarge"] as const).map((size) => <button key={size} type="button" aria-pressed={textScale === size} className={textScale === size ? "active" : ""} onClick={() => { setTextScale(size); savePreference("kouma-pref-text-size", size); document.documentElement.dataset.koumaTextSize = size; }}>{size === "normal" ? "Standard" : size === "large" ? "Grand" : "Très grand"}</button>)}
+            </div>
+          </div>
+          <div className="settings-toggle-row"><span className="settings-toggle-icon"><Eye size={18}/></span><span><strong>Contraste renforcé</strong><small>Renforce les contours et la lisibilité des éléments interactifs.</small></span><button type="button" role="switch" aria-checked={highContrast} className={highContrast ? "settings-switch on" : "settings-switch"} onClick={() => { const next = !highContrast; setHighContrast(next); savePreference("kouma-pref-high-contrast", next); document.documentElement.classList.toggle("kouma-high-contrast", next); }}><span/></button></div>
         </div>}
 
         {active === "data" && <div className="settings-option-list">
