@@ -922,11 +922,11 @@ a { color: inherit; text-decoration: none; }
 }
 
 
-/* Grande carte du module Autour de vous : remplissage intégral du conteneur */
+/* Grande carte sous « Découverte géographique » : pleine largeur de la box */
 .kouma-live-map {
-  width: 100%;
+  width: calc(100% + 36px);
   max-width: none;
-  margin: 0;
+  margin: 0 -18px;
   border: 0;
   border-radius: 0;
   box-shadow: none;
