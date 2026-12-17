@@ -1221,3 +1221,6 @@ html[data-kouma-theme="dark"] .messages-new-mode { background:#142235; }
 html[data-kouma-theme="dark"] .messages-new-mode button.active { background:#294565; color:#e6edf6; }
 html[data-kouma-theme="dark"] .messages-group-title { color:#e6edf6; }
 html[data-kouma-theme="dark"] .messages-group-title input { border-color:#34445a; background:#172538; color:#e6edf6; }
+
+.messages-explore-members { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; margin-top:8px; padding:10px; border:1px solid #dce4ee; border-radius:9px; background:#f8fafc; color:#1A4D8F; font-size:11px; font-weight:800; cursor:pointer; }
+html[data-kouma-theme="dark"] .messages-explore-members { border-color:#34445a; background:#172538; color:#d7e6f7; }
