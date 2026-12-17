@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import {
   Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Camera, Compass, Image as ImageIcon,
   HandHeart, MapPin, Menu, MessageCircle, Radio, ShieldCheck, CalendarDays,
-  ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, Phone, UserRound, Save, AtSign, Search
+  ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, Phone, UserRound, Save, AtSign, Search, Settings
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import NeighborhoodAdmin from "./components/NeighborhoodAdmin";
@@ -55,7 +55,7 @@ function normalizeAfricanPhone(value: string, countryCode: string) {
 const KOUMA_VIEWS = new Set([
   "accueil", "messages", "notifications", "marche-quartier",
   "annonces-evenements", "entraide", "opportunites", "services", "alertes",
-  "mobilite", "savoirs", "communaute", "live", "securite", "autour-de-vous", "mesh", "kouma-ai"
+  "mobilite", "savoirs", "communaute", "live", "securite", "autour-de-vous", "mesh", "kouma-ai", "parametres"
 ]);
 
 function getSafeView() {
@@ -623,7 +623,7 @@ export default function App() {
             {[
               { title: "FIL & ÉCHANGES", items: [["accueil","Accueil",Activity],["messages","Messages",MessageCircle],["notifications","Notifications",Bell],["communaute","Communauté",Users],["live","Live vidéo",Radio]] },
               { title: "VIE LOCALE", items: [["marche-quartier","Marché de quartier",ShoppingBag],["annonces-evenements","Annonces & événements",CalendarDays],["entraide","Entraide",HandHeart],["opportunites","Opportunités",BriefcaseBusiness],["services","Services",Wrench],["alertes","Alertes proximité",Bell],["mobilite","Mobilité",Compass],["autour-de-vous","Autour de vous",MapPin]] },
-              { title: "RESSOURCES & SÉCURITÉ", items: [["savoirs","Savoirs pratiques",BookOpen],["securite","Confiance & sécurité",ShieldCheck]] },
+              { title: "RESSOURCES & SÉCURITÉ", items: [["savoirs","Savoirs pratiques",BookOpen],["securite","Confiance & sécurité",ShieldCheck],["parametres","Paramètres",Settings]] },
               { title: "TECHNOLOGIE", items: [["mesh","Mesh communautaire",Radio],["kouma-ai","KOUMA AI",Activity]] }
             ].map(group => (
               <div className="sidebar-nav-group" key={group.title}>
@@ -686,6 +686,16 @@ export default function App() {
             </div>}
             {activeView === "autour-de-vous" && <AroundYou neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
+            {activeView === "parametres" && <section className="settings-hub" aria-label="Paramètres du compte">
+              <div className="settings-intro"><span className="eyebrow">VOTRE ESPACE</span><h2>Réglez votre expérience KOUMA</h2><p>Gérez les informations de votre compte et retrouvez les espaces de confidentialité, de notifications et de sécurité.</p></div>
+              <div className="settings-grid">
+                <button type="button" className="settings-card" onClick={() => setShowProfileModal(true)}><span className="settings-card-icon"><UserRound size={21}/></span><span><strong>Compte et profil</strong><small>Nom, identifiant, photo, ville et présentation.</small></span><ArrowRight size={17}/></button>
+                <button type="button" className="settings-card" onClick={() => setShowProfileModal(true)}><span className="settings-card-icon"><LockKeyhole size={21}/></span><span><strong>Confidentialité</strong><small>Contrôlez votre présence dans l’annuaire KOUMA.</small></span><ArrowRight size={17}/></button>
+                <button type="button" className="settings-card" onClick={() => navigateToView("notifications")}><span className="settings-card-icon"><Bell size={21}/></span><span><strong>Notifications</strong><small>Consultez vos alertes et votre activité récente.</small></span><ArrowRight size={17}/></button>
+                <button type="button" className="settings-card" onClick={() => navigateToView("securite")}><span className="settings-card-icon"><ShieldCheck size={21}/></span><span><strong>Confiance et sécurité</strong><small>Accédez aux outils de protection et de signalement.</small></span><ArrowRight size={17}/></button>
+              </div>
+              <div className="settings-account-note"><strong>Session active</strong><span>{session.user.email || session.user.phone || "Compte KOUMA"}</span><small>Pour fermer votre session sur cet appareil, utilisez le bouton de déconnexion en haut de l’écran.</small></div>
+            </section>}
             {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
             {activeView === "annonces-evenements" && <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} />}
             {activeView === "live" && <CommunityLive userId={session.user.id} city={profile.city || "Bouaké"} isModerator={isTrustStaff} />}
