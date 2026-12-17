@@ -247,12 +247,12 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     } finally { setBusy(false); }
   }
 
-  return <><section id="fil-communautaire" style={{ ...panel, margin: "14px 0 18px", padding: 16 }}>
+  return <><section id="fil-communautaire" className="kouma-composer-card" style={{ ...panel, margin: "14px 0 18px", padding: 16 }}>
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
       <div style={{ width: 44, height: 44, flex: "0 0 44px", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center", background: "#eaf0f7", color: "#1a4d8f" }}>
         {avatarUrl ? <img src={avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserRound size={22} />}
       </div>
-      <textarea value={body} onChange={e => setBody(e.target.value.slice(0, 3000))} placeholder={`Quoi de neuf dans ${profile?.display_name ? "votre communauté" : "votre quartier"} ?`}
+      <textarea className="kouma-composer-input" value={body} onChange={e => setBody(e.target.value.slice(0, 3000))} placeholder={`Quoi de neuf dans ${profile?.display_name ? "votre communauté" : "votre quartier"} ?`}
         aria-label="Votre publication" rows={3} style={{ flex: 1, minWidth: 0, resize: "vertical", border: "1px solid #dbe3ed", borderRadius: 12, padding: 12, font: "inherit", outlineColor: "#1a4d8f" }} />
     </div>
     {file && <div style={{ position: "relative", marginTop: 12, borderRadius: 12, overflow: "hidden", background: "#f1f5f9" }}>
@@ -303,7 +303,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     {!loading && posts.map(post => {
       const author = post.profiles?.display_name || "Membre KOUMA";
       const avatar = avatarUrls[post.author_id];
-      return <article key={post.id} style={panel}>
+      return <article key={post.id} className="kouma-feed-post" style={panel}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ width: 40, height: 40, flex: "0 0 40px", borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center", background: "#eaf0f7", color: "#1a4d8f" }}>
             {avatar ? <img src={avatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserRound size={20} />}
