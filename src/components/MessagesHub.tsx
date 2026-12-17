@@ -126,18 +126,37 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
     if (groupMode) { setSelectedMembers(current => current.includes(member.id) ? current.filter(id => id !== member.id) : [...current, member.id]); return; }
     if (!supabase || busy) return;
     setBusy(true); setError("");
-    const { data: conversation, error: createError } = await supabase.from("conversations").insert({ created_by: userId, is_group: false }).select("id").single();
-    if (createError || !conversation) { setError("Création impossible : " + (createError?.message || "erreur inconnue")); setBusy(false); return; }
-    const { error: memberError } = await supabase.from("conversation_members").insert([{ conversation_id: conversation.id, user_id: userId }, { conversation_id: conversation.id, user_id: member.id }]);
-    if (memberError) { setError("Ajout du participant impossible : " + memberError.message); setBusy(false); return; }
+    const directKey = [userId, member.id].sort().join(":");
+    let { data: conversation, error: lookupError } = await supabase.from("conversations").select("id").eq("conversation_type", "direct").eq("direct_key", directKey).maybeSingle();
+    if (lookupError) { setError("Recherche de la conversation impossible : " + lookupError.message); setBusy(false); return; }
+    if (!conversation) {
+      const { data: created, error: createError } = await supabase.from("conversations")
+        .insert({ created_by: userId, conversation_type: "direct", direct_key: directKey, title: null, is_group: false })
+        .select("id").single();
+      if (createError || !created) {
+        if (createError?.code === "23505") {
+          const retry = await supabase.from("conversations").select("id").eq("conversation_type", "direct").eq("direct_key", directKey).maybeSingle();
+          conversation = retry.data;
+          if (retry.error || !conversation) { setError("Création impossible : " + (retry.error?.message || createError.message)); setBusy(false); return; }
+        } else { setError("Création impossible : " + (createError?.message || "erreur inconnue")); setBusy(false); return; }
+      } else conversation = created;
+    }
+    const { data: existingMembers, error: membersLookupError } = await supabase.from("conversation_members").select("user_id").eq("conversation_id", conversation.id);
+    if (membersLookupError) { setError("Vérification des participants impossible : " + membersLookupError.message); setBusy(false); return; }
+    const existingIds = new Set((existingMembers || []).map((row: any) => row.user_id));
+    const missingMembers = [userId, member.id].filter(id => !existingIds.has(id)).map(id => ({ conversation_id: conversation!.id, user_id: id }));
+    if (missingMembers.length) {
+      const { error: memberError } = await supabase.from("conversation_members").insert(missingMembers);
+      if (memberError) { setError("Ajout du participant impossible : " + memberError.message); setBusy(false); return; }
+    }
     setShowNew(false); setMemberSearch(""); setActiveId(conversation.id);
     await loadConversations(); setBusy(false);
   }
 
   async function createGroup() {
-    if (!supabase || busy || selectedMembers.length < 2 || !groupTitle.trim()) return;
+    if (!supabase || busy || selectedMembers.length < 2 || groupTitle.trim().length < 2 || groupTitle.trim().length > 100) return;
     setBusy(true); setError("");
-    const { data: conversation, error: createError } = await supabase.from("conversations").insert({ created_by: userId, is_group: true, title: groupTitle.trim() }).select("id").single();
+    const { data: conversation, error: createError } = await supabase.from("conversations").insert({ created_by: userId, conversation_type: "group", direct_key: null, is_group: true, title: groupTitle.trim() }).select("id").single();
     if (createError || !conversation) { setError("Création du groupe impossible : " + (createError?.message || "erreur inconnue")); setBusy(false); return; }
     const participants = [userId, ...selectedMembers].map(id => ({ conversation_id: conversation.id, user_id: id }));
     const { error: memberError } = await supabase.from("conversation_members").insert(participants);
@@ -187,7 +206,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
         <form className="messages-composer" onSubmit={sendMessage}><textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="Écrire un message…" rows={1} maxLength={4000} disabled={!online}/><button type="submit" disabled={!draft.trim() || busy || !online} aria-label="Envoyer"><Send size={18}/></button></form>
       </> : <div className="messages-welcome"><div className="messages-welcome-icon"><MessageCircle size={31}/></div><span className="messages-eyebrow">MESSAGERIE KOUMA</span><h3>La parole circule en privé.</h3><p>Sélectionnez une conversation ou démarrez un échange avec un membre découvrable.</p><button className="messages-primary-action" onClick={() => setShowNew(true)}><Plus size={16}/> Nouvelle conversation</button></div>}
     </div>
-    {showNew && <div className="messages-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowNew(false); }}><section className="messages-new-modal"><header><div><span className="messages-eyebrow">NOUVEL ÉCHANGE</span><h3>Contacter un membre</h3></div><button className="messages-icon-button" onClick={() => setShowNew(false)}><X size={18}/></button></header><div className="messages-new-mode"><button className={!groupMode ? "active" : ""} onClick={() => { setGroupMode(false); setSelectedMembers([]); }}>Message privé</button><button className={groupMode ? "active" : ""} onClick={() => { setGroupMode(true); setSelectedMembers([]); }}>Créer un groupe</button></div>{groupMode && <label className="messages-group-title">Nom du groupe<input value={groupTitle} onChange={e => setGroupTitle(e.target.value)} maxLength={80} placeholder="Ex. Famille, équipe, quartier"/></label>}<label className="messages-search"><Search size={16}/><input autoFocus value={memberSearch} onChange={e => setMemberSearch(e.target.value)} placeholder="Nom ou identifiant (2 caractères minimum)"/></label><div className="messages-member-results">{members.map(member => <button key={member.id} className={selectedMembers.includes(member.id) ? "chosen" : ""} onClick={() => void startConversation(member)} disabled={busy}><span className="messages-avatar">{member.avatar_path && avatarUrl(member.avatar_path) ? <img src={avatarUrl(member.avatar_path)!} alt=""/> : <Users size={18}/>}</span><span><strong>{member.display_name || member.username}</strong><small>@{member.username || "membre"} · {member.city || "KOUMA"}</small></span><ArrowRight size={16}/>{groupMode && selectedMembers.includes(member.id) ? <Check size={16}/> : null}</button>)}{memberSearch.trim().length >= 2 && !members.length && <p className="messages-muted">Aucun membre découvrable trouvé.</p>}{memberSearch.trim().length < 2 && <><p className="messages-muted">Recherchez un membre par son nom ou son identifiant.</p><button type="button" className="messages-explore-members" onClick={onExploreMembers}>Explorer l’annuaire KOUMA <ArrowRight size={14}/></button></>}</div><small className="messages-privacy-note"><LockKeyhole size={13}/> Seuls les profils publics apparaissent dans cette recherche.</small>{groupMode && <button className="messages-primary-action messages-create-group" disabled={busy || selectedMembers.length < 2 || !groupTitle.trim()} onClick={() => void createGroup()}>Créer le groupe ({selectedMembers.length} membre(s)) <ArrowRight size={15}/></button>}</section></div>}
+    {showNew && <div className="messages-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowNew(false); }}><section className="messages-new-modal"><header><div><span className="messages-eyebrow">NOUVEL ÉCHANGE</span><h3>Contacter un membre</h3></div><button className="messages-icon-button" onClick={() => setShowNew(false)}><X size={18}/></button></header><div className="messages-new-mode"><button className={!groupMode ? "active" : ""} onClick={() => { setGroupMode(false); setSelectedMembers([]); }}>Message privé</button><button className={groupMode ? "active" : ""} onClick={() => { setGroupMode(true); setSelectedMembers([]); }}>Créer un groupe</button></div>{groupMode && <label className="messages-group-title">Nom du groupe<input value={groupTitle} onChange={e => setGroupTitle(e.target.value)} maxLength={80} placeholder="Ex. Famille, équipe, quartier"/></label>}<label className="messages-search"><Search size={16}/><input autoFocus value={memberSearch} onChange={e => setMemberSearch(e.target.value)} placeholder="Nom ou identifiant (2 caractères minimum)"/></label><div className="messages-member-results">{members.map(member => <button key={member.id} className={selectedMembers.includes(member.id) ? "chosen" : ""} onClick={() => void startConversation(member)} disabled={busy}><span className="messages-avatar">{member.avatar_path && avatarUrl(member.avatar_path) ? <img src={avatarUrl(member.avatar_path)!} alt=""/> : <Users size={18}/>}</span><span><strong>{member.display_name || member.username}</strong><small>@{member.username || "membre"} · {member.city || "KOUMA"}</small></span><ArrowRight size={16}/>{groupMode && selectedMembers.includes(member.id) ? <Check size={16}/> : null}</button>)}{memberSearch.trim().length >= 2 && !members.length && <p className="messages-muted">Aucun membre découvrable trouvé.</p>}{memberSearch.trim().length < 2 && <><p className="messages-muted">Recherchez un membre par son nom ou son identifiant.</p><button type="button" className="messages-explore-members" onClick={onExploreMembers}>Explorer l’annuaire KOUMA <ArrowRight size={14}/></button></>}</div><small className="messages-privacy-note"><LockKeyhole size={13}/> Seuls les profils publics apparaissent dans cette recherche.</small>{groupMode && <button className="messages-primary-action messages-create-group" disabled={busy || selectedMembers.length < 2 || groupTitle.trim().length < 2 || groupTitle.trim().length > 100} onClick={() => void createGroup()}>Créer le groupe ({selectedMembers.length} membre(s)) <ArrowRight size={15}/></button>}</section></div>}
     {error && <div className="messages-error" role="alert"><CircleAlert size={15}/>{error}<button onClick={() => setError("")} aria-label="Fermer"><X size={14}/></button></div>}
   </section>;
 }
