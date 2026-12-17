@@ -3,7 +3,7 @@ import { CalendarDays, Megaphone, RefreshCw, Send } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Props = { userId: string; neighborhoodId: string | null; isModerator: boolean; city?: string | null };
-type Item = { id: string; title: string; body?: string; description?: string; venue?: string; starts_at?: string; ends_at?: string; expires_at?: string; visibility: string; neighborhood_id: string | null; status: string; author_id: string; created_at?: string };
+type Item = { id: string; title: string; body?: string; description?: string; venue?: string; starts_at?: string; ends_at?: string; expires_at?: string; city?: string; visibility: string; neighborhood_id: string | null; status: string; author_id: string; created_at?: string };
 const box: React.CSSProperties = { border: "1px solid #e2e8f0", borderRadius: 12, padding: 14, background: "#fff" };
 const field: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: 10, border: "1px solid #cbd5e1", borderRadius: 8, marginTop: 4 };
 const btn: React.CSSProperties = { border: 0, borderRadius: 8, padding: "9px 13px", background: "#1a4d8f", color: "#fff", fontWeight: 700, cursor: "pointer" };
@@ -24,15 +24,15 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator, ci
   if(!supabase){setLoading(false);setError("Service de données indisponible.");return;}
   setLoading(true);
   const [a,e,r]=await Promise.all([
-   supabase.from("community_announcements").select("id,title,body,visibility,neighborhood_id,status,author_id,created_at,expires_at").order("created_at",{ascending:false}).limit(100),
-   supabase.from("community_events").select("id,title,description,venue,starts_at,ends_at,visibility,neighborhood_id,status,author_id").order("starts_at").limit(100),
+   supabase.from("community_announcements").select("id,title,body,city,visibility,neighborhood_id,status,author_id,created_at,expires_at").eq("city",city).order("created_at",{ascending:false}).limit(100),
+   supabase.from("community_events").select("id,title,description,venue,starts_at,ends_at,city,visibility,neighborhood_id,status,author_id").eq("city",city).order("starts_at").limit(100),
    supabase.from("community_event_rsvps").select("event_id,response").eq("user_id",userId).neq("response","cancelled")
   ]);
   if(a.error||e.error||r.error)setError("Certaines publications ne sont pas accessibles.");
   setAnnouncements(a.data||[]);setEvents(e.data||[]);
   setResponses(Object.fromEntries((r.data||[]).map((x:any)=>[x.event_id,x.response])));
   setLoading(false);
- },[userId]);
+ },[userId,city]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{
   if(!supabase)return;
@@ -70,7 +70,8 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator, ci
  const items=tab==="announcements"?announcements:events;
  const now=Date.now();
  const visibleItems=items.filter(x=>{
-  const visible=x.visibility==="city"||(Boolean(neighborhoodId)&&x.neighborhood_id===neighborhoodId);
+  const sameCity=(x.city||"").trim().toLocaleLowerCase()===city.toLocaleLowerCase();
+  const visible=sameCity&&(x.visibility==="city"||(Boolean(neighborhoodId)&&x.neighborhood_id===neighborhoodId));
   const active=tab==="announcements"
    ? Boolean(x.expires_at&&new Date(x.expires_at).getTime()>now)
    : Boolean(x.ends_at&&new Date(x.ends_at).getTime()>now);
