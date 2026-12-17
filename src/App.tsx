@@ -53,7 +53,7 @@ function normalizeAfricanPhone(value: string, countryCode: string) {
 
 // Liste blanche des espaces : un ancien lien ou un hash invalide revient à l'accueil.
 const KOUMA_VIEWS = new Set([
-  "accueil", "explorer", "messages", "notifications", "marche-quartier",
+  "accueil", "messages", "notifications", "marche-quartier",
   "annonces-evenements", "entraide", "opportunites", "services", "alertes",
   "mobilite", "savoirs", "communaute", "live", "securite", "autour-de-vous", "mesh", "kouma-ai"
 ]);
@@ -621,7 +621,7 @@ export default function App() {
           <div className="sidebar-city-label"><MapPin size={13} /> BOUAKÉ · VOTRE VILLE, VOTRE RÉSEAU</div>
           <p className="side-caption">NAVIGATION</p>
           {[
-            ["accueil","Accueil",Activity],["explorer","Explorer",Compass],["messages","Messages",MessageCircle],
+            ["accueil","Accueil",Activity],["messages","Messages",MessageCircle],
             ["notifications","Notifications",Bell],["marche-quartier","Marché de quartier",ShoppingBag],
             ["annonces-evenements","Annonces & événements",CalendarDays],["entraide","Entraide",HandHeart],
             ["opportunites","Opportunités",BriefcaseBusiness],["services","Services",Wrench],
@@ -645,7 +645,7 @@ export default function App() {
                 <span>BOUAKÉ · VOTRE VILLE, VOTRE RÉSEAU</span>
                 <h1>La parole <em>qui circule.</em></h1>
                 <p>Connecter les personnes, les professionnels et les initiatives locales, même lorsque Internet devient indisponible.</p>
-                <button type="button" className="hero-cta" onClick={() => navigateToView("explorer")}>Explorer les services <ArrowRight size={16} /></button>
+                <button type="button" className="hero-cta" onClick={() => navigateToView("autour-de-vous")}>Découvrir autour de vous <ArrowRight size={16} /></button>
               </div>
             </section>
             <div className="home-columns">
@@ -667,7 +667,7 @@ export default function App() {
             <div className="workspace-heading">
               <span className="eyebrow">ESPACE KOUMA</span>
               <h1>{({
-                explorer:"Explorer autour de vous",messages:"Messages",notifications:"Centre de notifications",
+                messages:"Messages",notifications:"Centre de notifications",
                 "marche-quartier":"Marché de quartier","annonces-evenements":"Annonces & événements",
                 entraide:"Entraide",opportunites:"Opportunités",services:"Services de proximité",
                 alertes:"Alertes de proximité",mobilite:"Mobilité communautaire",savoirs:"Savoirs pratiques",
@@ -676,7 +676,6 @@ export default function App() {
               } as Record<string,string>)[activeView] || "Espace KOUMA"}</h1>
               <p>Un espace dédié. Retrouvez ici les outils et les informations de cette rubrique.</p>
             </div>
-            {activeView === "explorer" && <><AroundYou neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} /><NeighborhoodPreference userId={session.user.id} currentNeighborhoodId={profile.neighborhood_id || null} onSaved={neighborhoodId => setProfile((current: any) => current ? { ...current, neighborhood_id: neighborhoodId } : current)} /></>}
             {activeView === "autour-de-vous" && <AroundYou neighborhoodId={profile.neighborhood_id || null} />}
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
             {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
@@ -698,7 +697,7 @@ export default function App() {
           {error && <p className="auth-message error">{error}</p>}
           <footer className="app-footer">
             <div className="footer-brand"><span className="footer-mark"><Radio size={31} /></span><div><strong>KOUMA</strong><small>La parole qui circule.</small></div></div>
-            <div className="footer-column"><strong>Liens utiles</strong><button type="button" onClick={() => navigateToView("accueil")}>Accueil</button><button type="button" onClick={() => navigateToView("explorer")}>Explorer</button><button type="button" onClick={() => setShowProfileModal(true)}>Mon profil</button></div>
+            <div className="footer-column"><strong>Liens utiles</strong><button type="button" onClick={() => navigateToView("accueil")}>Accueil</button><button type="button" onClick={() => navigateToView("autour-de-vous")}>Autour de vous</button><button type="button" onClick={() => setShowProfileModal(true)}>Mon profil</button></div>
             <div className="footer-column"><strong>Nos partenaires</strong><a href="https://xpointfusion.org" target="_blank" rel="noreferrer">XpointFusion.org</a><a href="https://glovoapp.com" target="_blank" rel="noreferrer">Glovo</a><a href="https://yango.com" target="_blank" rel="noreferrer">Yango</a></div>
             <div className="footer-column"><strong>KOUMA</strong><span>Bouaké · Côte d’Ivoire</span><span>Connecter les personnes, même sans Internet.</span></div>
             <div className="footer-bottom"><span>© {new Date().getFullYear()} KOUMA</span><span>Ensemble, faisons de KOUMA un réseau utile à tous.</span></div>
@@ -743,7 +742,7 @@ export default function App() {
       )}
       <nav className="mobile-nav" aria-label="Navigation principale">
         <button type="button" className={activeView === "accueil" ? "active" : ""} onClick={() => navigateToView("accueil")}><Activity size={19}/><span>Accueil</span></button>
-        <button type="button" className={activeView === "explorer" ? "active" : ""} onClick={() => navigateToView("explorer")}><Compass size={19}/><span>Explorer</span></button>
+        <button type="button" className={activeView === "autour-de-vous" ? "active" : ""} onClick={() => navigateToView("autour-de-vous")}><MapPin size={19}/><span>Autour de vous</span></button>
         <button type="button" className="mobile-publish" onClick={() => navigateToView("communaute")} aria-label="Publier"><span>+</span></button>
         <button type="button" className={activeView === "messages" ? "active" : ""} onClick={() => navigateToView("messages")}><MessageCircle size={19}/><span>Messages</span></button>
         <button type="button" onClick={() => setShowProfileModal(true)}><UserRound size={19}/><span>Profil</span></button>
