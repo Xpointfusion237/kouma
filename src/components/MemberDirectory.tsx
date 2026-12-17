@@ -107,7 +107,7 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
  }
 
  const filtered=members.filter(m=>(m.display_name+" "+(m.username||"")+" "+(m.city||"")).toLowerCase().includes(query.trim().toLowerCase()));
- return <section id="profil" style={{...panel,margin:"18px 0"}}>
+ return <section id="profil" className="kouma-member-directory" style={{...panel,margin:"18px 0"}}>
   <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
    <div style={{width:54,height:54,borderRadius:"50%",overflow:"hidden",display:"grid",placeItems:"center",background:"#eaf0f7",color:"#1a4d8f",flex:"0 0 54px"}}>
     {avatarUrl?<img src={avatarUrl} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<UserRound size={25}/>}
@@ -128,7 +128,7 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
   </div>
   {error&&<p role="alert" style={{...muted,color:"#b91c1c"}}>{error}</p>}
   {loading?<p style={muted}>Chargement des membres…</p>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:12}}>
-   {filtered.map(member=><article key={member.id} style={{border:"1px solid #e2e8f0",borderRadius:11,padding:12}}>
+   {filtered.map(member=><article key={member.id} className="kouma-member-card" style={{border:"1px solid #e2e8f0",borderRadius:11,padding:12}}>
     <button type="button" onClick={()=>void openMember(member)} style={{display:"flex",alignItems:"center",gap:10,width:"100%",border:0,padding:0,background:"transparent",textAlign:"left",cursor:"pointer",color:"#172033"}}>
      <span style={{width:40,height:40,borderRadius:"50%",overflow:"hidden",background:"#eaf0f7",display:"grid",placeItems:"center",flex:"0 0 40px"}}>{avatarUrls[member.id]?<img src={avatarUrls[member.id]} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<UserRound size={19}/>}</span>
      <span style={{minWidth:0}}><strong style={{display:"block"}}>{member.display_name}</strong><small style={muted}>@{member.username||"membre"} {member.is_verified?" · Vérifié":""}</small></span>
