@@ -94,6 +94,9 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
           setNotice("Ce direct est terminé.");
           pcRef.current?.getSenders().forEach(sender => sender.track?.stop());
           pcRef.current?.close(); pcRef.current = null;
+          stopSpeaking();
+          viewerSessionRef.current = null;
+          speakerSubscribedRef.current.clear();
           setActiveRoom(null);
           setStream(null);
         }
@@ -213,7 +216,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   async function subscribeSpeakerAudio(roomId: string, sessionId: string, peer: RTCPeerConnection) {
     if (peer.signalingState !== "stable") return;
     try {
-      const result = await invoke({ action: "speaker-subscribe", roomId, sessionId });
+      const result = await invoke({ action: "speaker-subscribe", roomId, sessionId, excludeSessionIds: [...speakerSubscribedRef.current] });
       const speakers = Array.isArray(result.speakers) ? result.speakers as Array<{sessionId:string}> : [];
       const fresh = speakers.filter(item => !speakerSubscribedRef.current.has(item.sessionId));
       if (!fresh.length || !result.sessionDescription) return;
@@ -292,7 +295,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     const { error: requestError } = await supabase.from("community_live_join_requests").insert({ room_id: activeRoom.id, user_id: userId, status: "pending" });
     if (requestError?.code === "23505") setNotice("Votre demande est déjà en attente.");
     else if (requestError) setError("Demande de prise de parole impossible.");
-    else setNotice("Votre demande a été envoyée à l'hôte.");
+    else { setMyRequestStatus("pending"); setNotice("Votre demande a été envoyée à l'hôte."); }
   }
 
   async function reviewRequest(request: JoinRequest, status: "approved" | "rejected") {
