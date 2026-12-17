@@ -648,31 +648,6 @@ export default function App() {
                 <button type="button" className="hero-cta" onClick={() => navigateToView("autour-de-vous")}>Découvrir autour de vous <ArrowRight size={16} /></button>
               </div>
             </section>
-            <section className="home-shortcuts" aria-label="Accès rapides">
-              <div className="home-shortcuts-heading">
-                <div><span className="eyebrow">KOUMA AU QUOTIDIEN</span><h2>Que souhaitez-vous faire ?</h2></div>
-              </div>
-              <div className="home-shortcuts-grid">
-                <button type="button" className="home-shortcut" onClick={() => navigateToView("autour-de-vous")}>
-                  <span className="home-shortcut-icon"><MapPin size={20} /></span><span><strong>Autour de vous</strong><small>Personnes et lieux proches</small></span><ArrowRight size={16} />
-                </button>
-                <button type="button" className="home-shortcut" onClick={() => navigateToView("marche-quartier")}>
-                  <span className="home-shortcut-icon"><ShoppingBag size={20} /></span><span><strong>Marché de quartier</strong><small>Produits et services locaux</small></span><ArrowRight size={16} />
-                </button>
-                <button type="button" className="home-shortcut" onClick={() => navigateToView("alertes")}>
-                  <span className="home-shortcut-icon"><Bell size={20} /></span><span><strong>Alertes de proximité</strong><small>Informations importantes</small></span><ArrowRight size={16} />
-                </button>
-                <button type="button" className="home-shortcut" onClick={() => navigateToView("entraide")}>
-                  <span className="home-shortcut-icon"><HandHeart size={20} /></span><span><strong>Entraide</strong><small>Demander ou proposer de l’aide</small></span><ArrowRight size={16} />
-                </button>
-                <button type="button" className="home-shortcut" onClick={() => navigateToView("annonces-evenements")}>
-                  <span className="home-shortcut-icon"><CalendarDays size={20} /></span><span><strong>Événements</strong><small>Ce qui se passe dans la ville</small></span><ArrowRight size={16} />
-                </button>
-                <button type="button" className="home-shortcut" onClick={() => navigateToView("live")}>
-                  <span className="home-shortcut-icon"><Radio size={20} /></span><span><strong>KOUMA Live</strong><small>Suivre les directs communautaires</small></span><ArrowRight size={16} />
-                </button>
-              </div>
-            </section>
             <div className="home-columns">
               <section className="home-main-column" aria-label="Fil communautaire">
                 <TrendingNow />
