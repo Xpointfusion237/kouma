@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { CheckCircle2, MapPin, Plus, RefreshCw, Send, ShieldCheck, Wrench } from "lucide-react";
+import { CheckCircle2, MapPin, Plus, RefreshCw, Send, ShieldCheck, Wrench, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Category = { id: string; name: string; slug: string };
@@ -29,6 +29,7 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin, city: prof
   const city = profileCity?.trim() || "Bouaké";
   const [categories, setCategories] = useState<Category[]>([]);
   const [allProviders, setAllProviders] = useState<Provider[]>([]);
+  const [publicProfiles, setPublicProfiles] = useState<Record<string, { name: string; username: string; avatarUrl: string | null }>>({});
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [offers, setOffers] = useState<ServiceOffer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +68,16 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin, city: prof
     setAllProviders(providerResult.data || []);
     setRequests(requestResult.data || []);
     setOffers(offerResult.data || []);
+    const profileIds = [...new Set([...(providerResult.data || []).map((item: any) => item.user_id), ...(requestResult.data || []).map((item: any) => item.requester_id)].filter(Boolean))];
+    const nextProfiles: Record<string, { name: string; username: string; avatarUrl: string | null }> = {};
+    if (profileIds.length) {
+      const { data: profiles } = await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path").in("id", profileIds);
+      const paths = [...new Set((profiles || []).map((profile: any) => profile.avatar_path).filter(Boolean))] as string[];
+      const urls: Record<string, string> = {};
+      if (paths.length) { const { data: signed } = await supabase.storage.from("kouma-avatars").createSignedUrls(paths, 3600); (signed || []).forEach((entry: any) => { if (entry.path && entry.signedUrl) urls[entry.path] = entry.signedUrl; }); }
+      (profiles || []).forEach((profile: any) => { nextProfiles[profile.id] = { name: profile.display_name || profile.username || "Membre KOUMA", username: profile.username || "", avatarUrl: profile.avatar_path ? urls[profile.avatar_path] || null : null }; });
+    }
+    setPublicProfiles(nextProfiles);
     setLoading(false);
   }, []);
 
@@ -254,7 +265,8 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin, city: prof
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,230px),1fr))", gap: 10, marginTop: 14 }}>
             {verifiedProviders.map(item => <article key={item.id} style={{ padding: 14, border: "1px solid #e8edf3", borderRadius: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#17633c", fontSize: 10, fontWeight: 700 }}><ShieldCheck size={15} /> PROFESSIONNEL VÉRIFIÉ</div>
-              <h3 style={{ margin: "9px 0 4px", color: "#172033", fontSize: 14 }}>{item.display_title}</h3>
+              <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 9 }}>{publicProfiles[item.user_id]?.avatarUrl ? <img src={publicProfiles[item.user_id].avatarUrl!} alt="" style={{ width: 30, height: 30, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 30, height: 30, borderRadius: "50%", display: "grid", placeItems: "center", background: "#edf3fa", color: "#1a4d8f" }}><UserRound size={15}/></span>}<span style={{ fontSize: 11, color: "#475467" }}><strong style={{ display: "block", color: "#172033" }}>{publicProfiles[item.user_id]?.name || "Professionnel KOUMA"}</strong>{publicProfiles[item.user_id]?.username ? `@${publicProfiles[item.user_id].username}` : "Profil public non renseigné"}</span></div>
+              <h3 style={{ margin: "7px 0 4px", color: "#172033", fontSize: 14 }}>{item.display_title}</h3>
               <p style={{ ...mutedStyle, margin: "0 0 7px" }}>{categoryName(item.category_id)} · {item.city}</p>
               <p style={{ color: "#4d596b", fontSize: 12, lineHeight: 1.6, margin: 0 }}>{item.description}</p>
               {item.experience_years !== null && <small style={{ display: "block", marginTop: 8, color: "#8791a0" }}>{item.experience_years} an(s) d'expérience</small>}
@@ -274,6 +286,7 @@ export default function ServiceHub({ userId, neighborhoodId, isAdmin, city: prof
                 <div><small style={{ color: "#1a4d8f", fontWeight: 700 }}>{categoryName(item.category_id)} · {item.city}</small><h3 style={{ margin: "5px 0", fontSize: 14, color: "#172033" }}>{item.title}</h3></div>
                 <span style={{ color: item.urgency === "urgent" ? "#a33a32" : "#687386", fontSize: 11, fontWeight: 700 }}>{item.urgency === "urgent" ? "URGENT" : item.urgency === "low" ? "Faible" : "Normal"}</span>
               </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 7, margin: "6px 0" }}>{publicProfiles[item.requester_id]?.avatarUrl ? <img src={publicProfiles[item.requester_id].avatarUrl!} alt="" style={{ width: 26, height: 26, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 26, height: 26, borderRadius: "50%", display: "grid", placeItems: "center", background: "#edf3fa", color: "#1a4d8f" }}><UserRound size={13}/></span>}<small style={{ color: "#475467" }}>{publicProfiles[item.requester_id]?.name || "Membre KOUMA"}{publicProfiles[item.requester_id]?.username ? ` · @${publicProfiles[item.requester_id].username}` : ""}</small></div>
               <p style={{ margin: "4px 0 10px", color: "#4d596b", fontSize: 12, lineHeight: 1.6 }}>{item.description}</p>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <small style={{ color: "#8791a0" }}>{new Date(item.created_at).toLocaleDateString("fr-FR")} · {item.status === "open" ? "Ouverte" : item.status}</small>
