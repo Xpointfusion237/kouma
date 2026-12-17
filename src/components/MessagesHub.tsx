@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, CheckCheck, CircleAlert, LockKeyhole, MessageCircle, Plus, Search, Send, Users, Wifi, WifiOff, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -44,7 +45,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
       return;
     }
     const rows = data || [];
-    const ids = [...new Set(rows.flatMap((row: any) => [row.user_id, ...(row.conversations?.conversation_members || []).map((m: any) => m.user_id)]).filter(Boolean))];
+    const ids = [...new Set([userId, ...rows.flatMap((row: any) => (row.conversations?.conversation_members || []).map((m: any) => m.user_id))].filter(Boolean))];
     const { data: profiles } = ids.length ? await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path,city").in("id", ids) : { data: [] as any[] };
     const profileMap = new Map((profiles || []).map((p: any) => [p.id, p as Member]));
     const convIds = rows.map((r: any) => r.conversation_id);
@@ -123,7 +124,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
     await loadConversations(); setBusy(false);
   }
 
-  async function sendMessage(event: React.FormEvent) {
+  async function sendMessage(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
     if (!supabase || !activeId || !body || busy || !online) return;
