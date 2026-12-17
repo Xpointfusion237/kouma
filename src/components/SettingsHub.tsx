@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   UserRound, ShieldCheck, Bell, Palette, Accessibility, Database,
   Smartphone, ChevronRight, Check, Monitor, Moon, Eye, LockKeyhole,
-  Info, SlidersHorizontal
+  Info
 } from "lucide-react";
 
 type SettingsSection = "account" | "privacy" | "notifications" | "appearance" | "accessibility" | "data" | "security" | "devices";
