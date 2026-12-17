@@ -28,6 +28,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   const [feedFilter, setFeedFilter] = useState<"all" | "image" | "video">("all");
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
+  const [commentAvatarUrls, setCommentAvatarUrls] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<FeedComment[]>([]);
   const [reactions, setReactions] = useState<FeedReaction[]>([]);
   const [commentReactions, setCommentReactions] = useState<CommentReaction[]>([]);
@@ -81,11 +82,20 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       const rawComments = (commentRows || []) as FeedComment[];
       const authorIds = [...new Set(rawComments.map(x => x.author_id))];
       let names: Record<string, string> = {};
+      let commentAvatars: Record<string, string> = {};
       if (authorIds.length) {
-        const { data: authorProfiles } = await supabase.from("profiles").select("id,display_name,username").in("id", authorIds);
+        const { data: authorProfiles } = await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path").in("id", authorIds);
         names = Object.fromEntries((authorProfiles || []).map((p: {id:string;display_name?:string|null;username?:string|null}) => [p.id, p.display_name || p.username || "Membre KOUMA"]));
+        const paths = [...new Set((authorProfiles || []).map((p: any) => p.avatar_path).filter(Boolean))] as string[];
+        if (paths.length) {
+          const { data: signedAuthors } = await supabase.storage.from("kouma-avatars").createSignedUrls(paths, 3600);
+          const urlsByPath: Record<string,string> = {};
+          (signedAuthors || []).forEach((item: any) => { if (item.path && item.signedUrl) urlsByPath[item.path] = item.signedUrl; });
+          (authorProfiles || []).forEach((p: any) => { if (urlsByPath[p.avatar_path]) commentAvatars[p.id] = urlsByPath[p.avatar_path]; });
+        }
       }
       setComments(rawComments.map(x => ({ ...x, author_name: names[x.author_id] || "Membre KOUMA" })));
+      setCommentAvatarUrls(commentAvatars);
       setReactions((reactionRows || []) as FeedReaction[]);
       setCommentReactions((commentReactionRows || []) as CommentReaction[]);
     } else { setComments([]); setReactions([]); setCommentReactions([]); }
@@ -399,7 +409,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
         </div>
         <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           {comments.filter(x => x.post_id === post.id && !x.parent_comment_id).map(comment => <div key={comment.id} style={{ background: "#f5f7fa", borderRadius: 10, padding: "8px 11px" }}>
-            <strong style={{ fontSize: 13, color: "#172033" }}>{comment.author_name}</strong>
+            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>{commentAvatarUrls[comment.author_id] ? <img src={commentAvatarUrls[comment.author_id]} alt="" style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 24, height: 24, borderRadius: "50%", display: "grid", placeItems: "center", background: "#eaf0f7", color: "#1a4d8f" }}><UserRound size={13}/></span>}<strong style={{ fontSize: 13, color: "#172033" }}>{comment.author_name}</strong></div>
             <p style={{ margin: "3px 0 0", color: "#263445", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 14 }}>{comment.body}</p>
             <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 6 }}>
               <button type="button" style={{ ...secondary, padding: "4px 8px", fontSize: 12, color: commentReactions.some(r => r.comment_id === comment.id && r.user_id === userId) ? "#d13b52" : "#1a4d8f" }} disabled={commentReactionBusy === comment.id} onClick={() => void toggleCommentReaction(comment.id)}>
@@ -409,7 +419,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
               {comment.author_id === userId && <button type="button" style={{ ...secondary, color: "#b91c1c", padding: "4px 8px", fontSize: 12 }} disabled={commentDeleteBusy === comment.id} onClick={() => void deleteComment(comment)}><Trash2 size={13}/> Supprimer</button>}
             </div>
             {comments.filter(reply => reply.parent_comment_id === comment.id).map(reply => <div key={reply.id} style={{ margin: "9px 0 0 18px", padding: "8px 10px", borderLeft: "3px solid #cbd5e1", background: "#fff", borderRadius: 8 }}>
-              <strong style={{ fontSize: 12, color: "#172033" }}>{reply.author_name}</strong>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>{commentAvatarUrls[reply.author_id] ? <img src={commentAvatarUrls[reply.author_id]} alt="" style={{ width: 21, height: 21, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 21, height: 21, borderRadius: "50%", display: "grid", placeItems: "center", background: "#eaf0f7", color: "#1a4d8f" }}><UserRound size={12}/></span>}<strong style={{ fontSize: 12, color: "#172033" }}>{reply.author_name}</strong></div>
               <p style={{ margin: "3px 0", color: "#263445", whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 13 }}>{reply.body}</p>
               <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
                 <button type="button" style={{ ...secondary, padding: "4px 8px", fontSize: 11, color: commentReactions.some(r => r.comment_id === reply.id && r.user_id === userId) ? "#d13b52" : "#1a4d8f" }} disabled={commentReactionBusy === reply.id} onClick={() => void toggleCommentReaction(reply.id)}>
