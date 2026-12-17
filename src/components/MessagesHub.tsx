@@ -152,7 +152,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
     setBusy(true); setError("");
     const { data, error: sendError } = await supabase.from("messages").insert({ conversation_id: activeId, sender_id: userId, body }).select("id,conversation_id,sender_id,body,created_at,read_at").single();
     if (sendError) setError("Envoi impossible : " + sendError.message);
-    else { setMessages(current => [...current, data as Message]); setDraft(""); void loadConversations(); }
+    else { setMessages(current => current.some(m => m.id === (data as Message).id) ? current : [...current, data as Message]); setDraft(""); void loadConversations(); }
     setBusy(false);
   }
 
