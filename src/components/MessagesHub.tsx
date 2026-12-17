@@ -76,7 +76,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
     const { data, error: loadError } = await supabase.from("messages").select("id,conversation_id,sender_id,body,created_at,read_at").eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
     if (loadError) { setError("Impossible de charger les messages : " + loadError.message); return; }
     setMessages((data || []) as Message[]);
-    await supabase.from("messages").update({ read_at: new Date().toISOString() }).eq("conversation_id", conversationId).neq("sender_id", userId).is("read_at", null);
+    await supabase.rpc("mark_kouma_messages_read", { p_conversation_id: conversationId });
     await supabase.from("conversation_members").update({ last_read_at: new Date().toISOString() }).eq("conversation_id", conversationId).eq("user_id", userId);
     void loadConversations();
   }, [userId, loadConversations]);
@@ -96,7 +96,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
         if (payload.eventType === "INSERT") {
           const incoming = payload.new as Message;
           setMessages(current => current.some(m => m.id === incoming.id) ? current : [...current, incoming]);
-          if (incoming.sender_id !== userId) void supabase!.from("messages").update({ read_at: new Date().toISOString() }).eq("id", incoming.id);
+          if (incoming.sender_id !== userId) void supabase!.rpc("mark_kouma_messages_read", { p_conversation_id: activeId });
         }
         if (payload.eventType === "UPDATE") setMessages(current => current.map(m => m.id === (payload.new as Message).id ? { ...m, ...payload.new as Message } : m));
       }).subscribe();
