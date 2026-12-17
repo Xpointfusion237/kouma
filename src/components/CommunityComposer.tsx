@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 type Profile = { display_name?: string | null; username?: string | null; avatar_path?: string | null };
 type FeedPost = {
   id: string; author_id: string; body: string; media_path: string | null; media_type: "none" | "image" | "video";
-  city: string; visibility: "city" | "neighborhood"; created_at: string;
+  city: string; neighborhood_id: string | null; visibility: "city" | "neighborhood"; created_at: string;
   profiles?: { display_name?: string | null; username?: string | null; avatar_path?: string | null } | null;
 };
 type FeedComment = { id: string; post_id: string; author_id: string; body: string; created_at: string; parent_comment_id?: string | null; author_name?: string };
@@ -52,8 +52,10 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     if (!supabase) { setLoading(false); setError("Le service de publications est indisponible."); return; }
     setLoading(true);
     const { data, error: loadError } = await supabase.from("community_posts")
-      .select("id,author_id,body,media_path,media_type,city,visibility,created_at,profiles!community_posts_author_id_fkey(display_name,username,avatar_path)")
-      .eq("status", "published").order("created_at", { ascending: false }).limit(40);
+      .select("id,author_id,body,media_path,media_type,city,neighborhood_id,visibility,created_at,profiles!community_posts_author_id_fkey(display_name,username,avatar_path)")
+      .eq("status", "published").eq("city", city.trim() || "Bouaké")
+      .or(neighborhoodId ? `visibility.eq.city,and(visibility.eq.neighborhood,neighborhood_id.eq.${neighborhoodId})` : "visibility.eq.city")
+      .order("created_at", { ascending: false }).limit(40);
     if (loadError) {
       setError("Impossible de charger le fil communautaire.");
       setPosts([]);
@@ -95,7 +97,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     setMediaUrls(Object.fromEntries(mediaEntries));
     setAvatarUrls(Object.fromEntries(avatarEntries));
     setLoading(false);
-  }, [isModerator]);
+  }, [city, isModerator, neighborhoodId]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
