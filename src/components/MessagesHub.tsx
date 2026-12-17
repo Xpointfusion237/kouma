@@ -100,6 +100,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
         if (payload.eventType === "INSERT") {
           const incoming = payload.new as Message;
           setMessages(current => current.some(m => m.id === incoming.id) ? current : [...current, incoming]);
+          void loadConversations();
           if (incoming.sender_id !== userId) void supabase!.rpc("mark_kouma_messages_read", { p_conversation_id: activeId });
         }
         if (payload.eventType === "UPDATE") setMessages(current => current.map(m => m.id === (payload.new as Message).id ? { ...m, ...payload.new as Message } : m));
