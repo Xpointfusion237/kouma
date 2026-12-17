@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertTriangle, Bell, CheckCircle2, Clock3, MapPin, RefreshCw, ShieldCheck, Siren, XCircle }, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, Clock3, MapPin, RefreshCw, ShieldCheck, Siren, XCircle, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type AlertItem = {
