@@ -53,6 +53,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   const hostListenerPcRef = useRef<RTCPeerConnection | null>(null);
   const hostListenerSessionRef = useRef<string | null>(null);
   const hostSpeakerAudioRef = useRef<HTMLAudioElement>(null);
+  const hostSpeakerStreamRef = useRef<MediaStream | null>(null);
   const viewerSessionRef = useRef<string | null>(null);
   const speakerSubscribedRef = useRef<Set<string>>(new Set());
   const speakerStreamRef = useRef<MediaStream | null>(null);
@@ -227,10 +228,13 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       hostListenerPcRef.current = peer;
       hostListenerSessionRef.current = session.sessionId;
       peer.ontrack = event => {
-        const audioStream = new MediaStream([event.track]);
+        if (!hostSpeakerStreamRef.current) hostSpeakerStreamRef.current = new MediaStream();
+        if (!hostSpeakerStreamRef.current.getTracks().some(track => track.id === event.track.id)) {
+          hostSpeakerStreamRef.current.addTrack(event.track);
+        }
         if (hostSpeakerAudioRef.current) {
-          hostSpeakerAudioRef.current.srcObject = audioStream;
-          void hostSpeakerAudioRef.current.play().catch(() => setNotice("Cliquez dans le direct pour activer l'écoute des intervenants."));
+          hostSpeakerAudioRef.current.srcObject = hostSpeakerStreamRef.current;
+          void hostSpeakerAudioRef.current.play().catch(() => setNotice("Utilisez le lecteur audio pour entendre les intervenants."));
         }
       };
       await subscribeSpeakerAudio(roomId, session.sessionId, peer);
@@ -340,6 +344,8 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
       hostListenerPcRef.current?.close(); hostListenerPcRef.current = null;
       hostListenerSessionRef.current = null;
       if (hostSpeakerAudioRef.current) hostSpeakerAudioRef.current.srcObject = null;
+      hostSpeakerStreamRef.current?.getTracks().forEach(track => track.stop());
+      hostSpeakerStreamRef.current = null;
       stopSpeaking();
       viewerSessionRef.current = null;
       speakerSubscribedRef.current.clear();
