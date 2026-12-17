@@ -48,10 +48,10 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
   if(!supabase){setLoading(false);return;}
   setLoading(true);setError("");
   const [m,f,ownF,ownP]=await Promise.all([
-   supabase.from("profiles").select("id,username,display_name,bio,city,avatar_path,is_verified").eq("is_discoverable",true).neq("id",userId).order("display_name").limit(40),
+   supabase.from("profiles").select("id,username,display_name,bio,city,avatar_path,is_verified").eq("is_discoverable",true).eq("city",profile?.city || "Bouaké").neq("id",userId).order("display_name").limit(40),
    supabase.from("member_follows").select("following_id").eq("follower_id",userId),
    supabase.from("member_follows").select("follower_id", {count:"exact",head:true}).eq("following_id",userId),
-   supabase.from("community_posts").select("id,body,media_type,media_path,created_at").eq("author_id",userId).eq("status","published").order("created_at",{ascending:false}).limit(20)
+   supabase.from("community_posts").select("id,body,media_type,media_path,created_at").eq("author_id",userId).eq("status","published").eq("visibility","city").eq("city",profile?.city || "Bouaké").order("created_at",{ascending:false}).limit(20)
   ]);
   if(m.error||f.error||ownF.error||ownP.error)setError("Certaines informations de membres ne sont pas disponibles.");
   const list=(m.data||[]) as Member[];
@@ -66,7 +66,7 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
    return [x.id,data?.signedUrl||""] as const;
   }));
   setAvatarUrls(Object.fromEntries(urls));setLoading(false);
- },[userId]);
+ },[userId, profile?.city]);
 
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{
@@ -85,7 +85,7 @@ export default function MemberDirectory({userId,profile,avatarUrl}:Props){
    supabase.from("member_follows").select("follower_id",{count:"exact",head:true}).eq("following_id",member.id),
    supabase.from("member_follows").select("following_id",{count:"exact",head:true}).eq("follower_id",member.id),
    supabase.from("member_follows").select("following_id").eq("follower_id",userId).eq("following_id",member.id).maybeSingle(),
-   supabase.from("community_posts").select("id,body,media_type,media_path,created_at").eq("author_id",member.id).eq("status","published").order("created_at",{ascending:false}).limit(20)
+   supabase.from("community_posts").select("id,body,media_type,media_path,created_at").eq("author_id",member.id).eq("status","published").eq("visibility","city").eq("city",member.city || "Bouaké").order("created_at",{ascending:false}).limit(20)
   ]);
   const posts=(p.data||[]) as MemberPost[];
   const media=await Promise.all(posts.filter(x=>x.media_path).map(async x=>{const {data}=await supabase!.storage.from("kouma-posts").createSignedUrl(x.media_path!,3600);return [x.id,data?.signedUrl||""] as const;}));
