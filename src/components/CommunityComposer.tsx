@@ -25,6 +25,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [posts, setPosts] = useState<FeedPost[]>([]);
+  const [feedFilter, setFeedFilter] = useState<"all" | "image" | "video">("all");
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<FeedComment[]>([]);
@@ -100,6 +101,8 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     setAvatarUrls(Object.fromEntries(avatarEntries));
     setLoading(false);
   }, [city, isModerator, neighborhoodId]);
+
+  const visiblePosts = posts.filter(post => feedFilter === "all" || post.media_type === feedFilter);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -342,8 +345,15 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     </div>
   </section>}
   <section aria-label="Publications communautaires" style={{ display: "grid", gap: 12 }}>
+    <div role="group" aria-label="Filtrer les publications" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      {([{ value: "all", label: "Tout", count: posts.length }, { value: "image", label: "Photos", count: posts.filter(post => post.media_type === "image").length }, { value: "video", label: "Vidéos", count: posts.filter(post => post.media_type === "video").length }] as const).map(option => (
+        <button key={option.value} type="button" aria-pressed={feedFilter === option.value} onClick={() => setFeedFilter(option.value)} style={{ ...secondary, background: feedFilter === option.value ? "#eaf0f7" : "#fff", borderColor: feedFilter === option.value ? "#1a4d8f" : "#dbe3ed", color: feedFilter === option.value ? "#1a4d8f" : "#475569" }}>
+          {option.label} · {option.count}
+        </button>
+      ))}
+    </div>
     {loading && <p style={muted}>Chargement des publications…</p>}
-    {!loading && posts.map(post => {
+    {!loading && visiblePosts.map(post => {
       const author = post.profiles?.display_name || "Membre KOUMA";
       const avatar = avatarUrls[post.author_id];
       return <article key={post.id} id={`publication-${post.id}`} className="kouma-feed-post" style={{ ...panel, scrollMarginTop: 90 }}>
@@ -421,6 +431,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
       </article>;
     })}
     {!loading && posts.length === 0 && <div style={{ ...panel, textAlign: "center", padding: 24 }}><strong>Le fil commence ici.</strong><p style={muted}>Partagez une information, une photo ou une vidéo avec votre communauté de Bouaké.</p></div>}
+    {!loading && posts.length > 0 && visiblePosts.length === 0 && <div style={{ ...panel, textAlign: "center", padding: 20 }}><strong>Aucun contenu dans cette catégorie.</strong><p style={muted}>Essayez un autre filtre pour voir les publications disponibles.</p></div>}
     <div style={{ display: "flex", justifyContent: "center" }}><button type="button" style={secondary} onClick={() => void load()} disabled={loading}><RefreshCw size={15} /> Actualiser le fil</button></div>
   </section></>;
 }
