@@ -32,7 +32,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
 
   const avatarUrl = useCallback((path: string | null) => {
     if (!path || !supabase) return null;
-    return supabase.storage.from("kouma-avatars").getPublicUrl(path).data.publicUrl;
+    return path;
   }, []);
 
   const loadConversations = useCallback(async () => {
@@ -49,7 +49,7 @@ export default function MessagesHub({ userId, onExploreMembers }: { userId: stri
     const rows = data || [];
     const ids = [...new Set([userId, ...rows.flatMap((row: any) => (row.conversations?.conversation_members || []).map((m: any) => m.user_id))].filter(Boolean))];
     const { data: profiles } = ids.length ? await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path,city").in("id", ids) : { data: [] as any[] };
-    const profileMap = new Map((profiles || []).map((p: any) => [p.id, p as Member]));
+    const hydratedProfiles = await Promise.all((profiles || []).map(async (p: any) => {\n      if (!p.avatar_path) return p;\n      const { data: signed } = await supabase!.storage.from("kouma-avatars").createSignedUrl(p.avatar_path, 3600);\n      return { ...p, avatar_path: signed?.signedUrl || null };\n    }));\n    const profileMap = new Map(hydratedProfiles.map((p: any) => [p.id, p as Member]));
     const convIds = rows.map((r: any) => r.conversation_id);
     const [{ data: lastMessages }, { data: unreadRows }] = await Promise.all([
       convIds.length ? supabase.from("messages").select("id,conversation_id,sender_id,body,created_at").in("conversation_id", convIds).order("created_at", { ascending: false }) : Promise.resolve({ data: [] as any[] }),
