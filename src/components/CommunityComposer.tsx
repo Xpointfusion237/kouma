@@ -33,6 +33,7 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [replyOpen, setReplyOpen] = useState<string | null>(null);
   const [commentReactionBusy, setCommentReactionBusy] = useState<string | null>(null);
+  const [reactionBusy, setReactionBusy] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentBusy, setCommentBusy] = useState<string | null>(null);
   const [commentDeleteBusy, setCommentDeleteBusy] = useState<string | null>(null);
@@ -147,17 +148,18 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
     setCommentDeleteBusy(null);
   }
 
-  async function toggleLike(postId: string) {
-    if (!supabase) return;
+  async function toggleReaction(postId: string, reaction: "like" | "love" | "support") {
+    if (!supabase || reactionBusy) return;
+    setReactionBusy(postId);
     const current = reactions.find(r => r.post_id === postId && r.user_id === userId);
-    if (current) {
-      const { error: removeError } = await supabase.from("community_post_reactions").delete().eq("post_id", postId).eq("user_id", userId);
-      if (removeError) setError("Impossible de retirer votre réaction.");
-    } else {
-      const { error: addError } = await supabase.from("community_post_reactions").insert({ post_id: postId, user_id: userId, reaction: "like" });
-      if (addError) setError("Impossible d'ajouter votre réaction.");
-    }
-    await load();
+    const result = current
+      ? current.reaction === reaction
+        ? await supabase.from("community_post_reactions").delete().eq("post_id", postId).eq("user_id", userId)
+        : await supabase.from("community_post_reactions").update({ reaction }).eq("post_id", postId).eq("user_id", userId)
+      : await supabase.from("community_post_reactions").insert({ post_id: postId, user_id: userId, reaction });
+    if (result.error) setError("Impossible d'enregistrer votre réaction. Réessayez.");
+    else await load();
+    setReactionBusy(null);
   }
 
   async function toggleCommentReaction(commentId: string) {
@@ -358,9 +360,15 @@ export default function CommunityComposer({ userId, isModerator, profile, avatar
           <button type="button" style={primary} disabled={reportBusy===post.id} onClick={() => void reportPost(post.id)}>{reportBusy===post.id?"Envoi…":"Envoyer le signalement"}</button>
         </div>}
         <div style={{ display: "flex", gap: 12, borderTop: "1px solid #e8edf3", marginTop: 13, paddingTop: 11 }}>
-          <button type="button" onClick={() => void toggleLike(post.id)} style={{ ...secondary, color: reactions.some(r => r.post_id === post.id && r.user_id === userId) ? "#d13b52" : "#1a4d8f" }}>
-            <Heart size={16} fill={reactions.some(r => r.post_id === post.id && r.user_id === userId) ? "currentColor" : "none"} /> J'aime · {reactions.filter(r => r.post_id === post.id).length}
-          </button>
+          <div role="group" aria-label="Réactions à la publication" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {([{ value: "like", label: "J'aime", emoji: "👍" }, { value: "love", label: "J'adore", emoji: "❤️" }, { value: "support", label: "Soutenir", emoji: "🤝" }] as const).map(option => {
+              const count = reactions.filter(r => r.post_id === post.id && r.reaction === option.value).length;
+              const selected = reactions.some(r => r.post_id === post.id && r.user_id === userId && r.reaction === option.value);
+              return <button key={option.value} type="button" aria-label={option.label + " : " + count} aria-pressed={selected} disabled={reactionBusy === post.id} onClick={() => void toggleReaction(post.id, option.value)} style={{ ...secondary, padding: "8px 10px", borderColor: selected ? "#1a4d8f" : "#dbe3ed", background: selected ? "#eaf0f7" : "#fff", color: selected ? "#1a4d8f" : "#475569" }}>
+                <span aria-hidden="true">{option.emoji}</span> {option.label} · {count}
+              </button>;
+            })}
+          </div>
           <span style={{ ...muted, display: "inline-flex", alignItems: "center", gap: 5 }}><MessageCircle size={16} /> {comments.filter(x => x.post_id === post.id).length} commentaire(s)</span>
           <button type="button" onClick={() => void sharePost(post)} style={secondary}><Share2 size={16}/> Partager</button>
         </div>
