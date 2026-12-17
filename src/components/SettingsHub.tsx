@@ -34,9 +34,15 @@ export default function SettingsHub({ accountLabel, isDiscoverable, onEditProfil
 
   useEffect(() => {
     try {
-      setDarkMode(localStorage.getItem("kouma-pref-dark") === "true");
-      setReducedMotion(localStorage.getItem("kouma-pref-reduced-motion") === "true");
-      setCompactView(localStorage.getItem("kouma-pref-compact") === "true");
+      const dark = localStorage.getItem("kouma-pref-dark") === "true";
+      const reduced = localStorage.getItem("kouma-pref-reduced-motion") === "true";
+      const compact = localStorage.getItem("kouma-pref-compact") === "true";
+      setDarkMode(dark);
+      setReducedMotion(reduced);
+      setCompactView(compact);
+      document.documentElement.dataset.koumaTheme = dark ? "dark" : "light";
+      document.documentElement.classList.toggle("kouma-reduced-motion", reduced);
+      document.documentElement.classList.toggle("kouma-compact", compact);
     } catch { /* Les préférences restent simplement locales si le stockage est indisponible. */ }
   }, []);
 
