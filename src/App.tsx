@@ -619,22 +619,24 @@ export default function App() {
             <span><strong>KOUMA</strong><small>La parole qui circule.</small></span>
           </a>
           <div className="sidebar-city-label"><MapPin size={13} /> BOUAKÉ · VOTRE VILLE, VOTRE RÉSEAU</div>
-          <p className="side-caption">NAVIGATION</p>
-          {[
-            ["accueil","Accueil",Activity],["messages","Messages",MessageCircle],
-            ["notifications","Notifications",Bell],["marche-quartier","Marché de quartier",ShoppingBag],
-            ["annonces-evenements","Annonces & événements",CalendarDays],["entraide","Entraide",HandHeart],
-            ["opportunites","Opportunités",BriefcaseBusiness],["services","Services",Wrench],
-            ["alertes","Alertes proximité",Bell],["mobilite","Mobilité",Compass],
-            ["savoirs","Savoirs pratiques",BookOpen],["communaute","Communauté",Users],["live","Live vidéo",Radio],
-            ["securite","Confiance & sécurité",ShieldCheck],["autour-de-vous","Autour de vous",MapPin],
-            ["mesh","Mesh communautaire",Radio],["kouma-ai","KOUMA AI",Activity]
-          ].map(([key,label,Icon]: any) => (
-            <button type="button" key={key} className={`side-link ${activeView === key ? "active" : ""}`} onClick={() => navigateToView(key)}>
-              <Icon size={18} /> <span>{label}</span>
-              {["messages","mesh","kouma-ai"].includes(key) && <span className="coming-soon">Bientôt</span>}
-            </button>
-          ))}
+          <nav className="sidebar-navigation" aria-label="Navigation principale">
+            {[
+              { title: "FIL & ÉCHANGES", items: [["accueil","Accueil",Activity],["messages","Messages",MessageCircle],["notifications","Notifications",Bell],["communaute","Communauté",Users],["live","Live vidéo",Radio]] },
+              { title: "VIE LOCALE", items: [["marche-quartier","Marché de quartier",ShoppingBag],["annonces-evenements","Annonces & événements",CalendarDays],["entraide","Entraide",HandHeart],["opportunites","Opportunités",BriefcaseBusiness],["services","Services",Wrench],["alertes","Alertes proximité",Bell],["mobilite","Mobilité",Compass],["autour-de-vous","Autour de vous",MapPin]] },
+              { title: "RESSOURCES & SÉCURITÉ", items: [["savoirs","Savoirs pratiques",BookOpen],["securite","Confiance & sécurité",ShieldCheck]] },
+              { title: "TECHNOLOGIE", items: [["mesh","Mesh communautaire",Radio],["kouma-ai","KOUMA AI",Activity]] }
+            ].map(group => (
+              <div className="sidebar-nav-group" key={group.title}>
+                <p className="side-caption">{group.title}</p>
+                {group.items.map(([key,label,Icon]: any) => (
+                  <button type="button" key={key} className={`side-link ${activeView === key ? "active" : ""}`} aria-current={activeView === key ? "page" : undefined} onClick={() => navigateToView(key)}>
+                    <Icon size={18} /> <span>{label}</span>
+                    {["messages","mesh","kouma-ai"].includes(key) && <span className="coming-soon">Bientôt</span>}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Mesh communautaire</strong><small>La proximité continue de se développer, même sans Internet.</small></div></div>
           <div className="sidebar-city"><div className="sidebar-city-visual" aria-hidden="true"><MapPin size={28} /></div><strong>Bouaké</strong><small>Notre ville, notre force</small></div>
         </aside>
