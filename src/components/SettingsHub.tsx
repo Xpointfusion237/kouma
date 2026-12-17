@@ -93,7 +93,7 @@ export default function SettingsHub({ accountLabel, isDiscoverable, onEditProfil
 
         {active === "notifications" && <div className="settings-option-list">
           <button className="settings-option" type="button" onClick={onOpenNotifications}><span><strong>Ouvrir le centre de notifications</strong><small>Consulter les alertes reçues et votre activité.</small></span><ChevronRight size={18}/></button>
-          <div className="settings-honest-note"><Info size={16}/> Les préférences détaillées par type d’alerte et les horaires silencieux seront ajoutés avec leur véritable sauvegarde de compte.</div>
+          <div className="settings-honest-note"><Info size={16}/> Dans le centre de notifications, vous pouvez activer ou suspendre les alertes, choisir les catégories reçues et programmer une pause temporaire. Ces réglages sont enregistrés sur votre compte.</div>
         </div>}
 
         {active === "appearance" && <div className="settings-option-list">
