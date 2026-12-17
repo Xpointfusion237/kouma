@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bell, Check, CheckCheck, ExternalLink, RefreshCw, Trash2 } from "lucide-react";
+import { Bell, Check, CheckCheck, ExternalLink, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type NotificationRow = {
   id: string;
   recipient_id: string;
+  actor_id: string | null;
   category: string;
   event_type: string;
   title: string;
@@ -30,10 +31,12 @@ const categoryLabels: Record<string, string> = {
 
 type Filter = "all" | "unread";
 type NotificationPreferences = { in_app_enabled: boolean; category_settings: Record<string, boolean>; muted_until: string | null };
+type ActorProfile = { id: string; display_name: string | null; username: string | null; avatar_path: string | null; is_discoverable: boolean };
 const preferenceCategories = Object.keys(categoryLabels);
 
 export default function NotificationsHub({ userId }: { userId: string }) {
   const [items, setItems] = useState<NotificationRow[]>([]);
+  const [actors, setActors] = useState<Record<string, { name: string; username: string | null; avatarUrl: string | null }>>({});
   const [filter, setFilter] = useState<Filter>("all");
   const [category, setCategory] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -53,14 +56,36 @@ export default function NotificationsHub({ userId }: { userId: string }) {
     setError("");
     const { data, error: queryError } = await supabase
       .from("notifications")
-      .select("id,recipient_id,category,event_type,title,body,action_path,created_at,read_at")
+      .select("id,recipient_id,actor_id,category,event_type,title,body,action_path,created_at,read_at")
       .eq("recipient_id", userId)
       .order("created_at", { ascending: false })
       .limit(100);
     if (queryError) {
       setError("Impossible de charger vos notifications. Vérifiez votre connexion puis réessayez.");
     } else {
-      setItems((data || []) as NotificationRow[]);
+      const rows = (data || []) as NotificationRow[];
+      setItems(rows);
+      const actorIds = [...new Set(rows.filter(row => row.event_type === "member_followed" && row.actor_id).map(row => row.actor_id!))];
+      if (actorIds.length) {
+        const { data: profiles } = await supabase
+          .from("profiles")
+          .select("id,display_name,username,avatar_path,is_discoverable")
+          .in("id", actorIds)
+          .eq("is_discoverable", true);
+        const visibleProfiles = (profiles || []) as ActorProfile[];
+        const avatarEntries = await Promise.all(visibleProfiles.filter(profile => profile.avatar_path).map(async profile => {
+          const { data: avatar } = await supabase!.storage.from("kouma-avatars").createSignedUrl(profile.avatar_path!, 3600);
+          return [profile.id, avatar?.signedUrl || null] as const;
+        }));
+        const avatarMap = Object.fromEntries(avatarEntries);
+        setActors(Object.fromEntries(visibleProfiles.map(profile => [profile.id, {
+          name: profile.display_name || (profile.username ? "@" + profile.username : "Un membre KOUMA"),
+          username: profile.username,
+          avatarUrl: avatarMap[profile.id] || null
+        }])));
+      } else {
+        setActors({});
+      }
     }
     const { data: preferenceData, error: preferenceError } = await supabase
       .from("notification_preferences")
@@ -99,6 +124,7 @@ export default function NotificationsHub({ userId }: { userId: string }) {
         }
         const incoming = payload.new as NotificationRow;
         if (!incoming?.id || incoming.recipient_id !== userId) return;
+        if (incoming.event_type === "member_followed" && incoming.actor_id) void load();
         setItems(current => {
           const exists = current.some(item => item.id === incoming.id);
           const next = exists
@@ -321,6 +347,17 @@ export default function NotificationsHub({ userId }: { userId: string }) {
                     <span style={{ fontSize: 11, fontWeight: 800, color: "#1A4D8F", textTransform: "uppercase" }}>{categoryLabels[item.category] || "KOUMA"}</span>
                     {!item.read_at && <span style={{ fontSize: 10, color: "#9a4b00", background: "#fff0d9", borderRadius: 20, padding: "3px 7px", fontWeight: 700 }}>NOUVEAU</span>}
                   </div>
+                  {item.event_type === "member_followed" && item.actor_id && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 9, margin: "3px 0 8px" }}>
+                      <span style={{ width: 34, height: 34, borderRadius: "50%", overflow: "hidden", display: "grid", placeItems: "center", flex: "0 0 34px", background: "#eaf0f7", color: "#1A4D8F" }}>
+                        {actors[item.actor_id]?.avatarUrl ? <img src={actors[item.actor_id].avatarUrl!} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <UserRound size={17} />}
+                      </span>
+                      <span style={{ minWidth: 0 }}>
+                        <strong style={{ display: "block", color: "#172033", fontSize: 13 }}>{actors[item.actor_id]?.name || "Un membre KOUMA"}</strong>
+                        {actors[item.actor_id]?.username && <small style={{ color: "#64748b", fontSize: 11 }}>@{actors[item.actor_id].username}</small>}
+                      </span>
+                    </div>
+                  )}
                   <h3 style={{ margin: "0 0 5px", color: "#111827", fontSize: 15 }}>{item.title}</h3>
                   {item.body && <p style={{ margin: "0 0 8px", color: "#475569", fontSize: 13, whiteSpace: "pre-wrap" }}>{item.body}</p>}
                   <time dateTime={item.created_at} style={{ color: "#64748b", fontSize: 11 }}>{new Date(item.created_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</time>
