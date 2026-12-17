@@ -23,6 +23,7 @@ import TrendingNow from "./components/TrendingNow";
 import CommunityComposer from "./components/CommunityComposer";
 import CommunityLive from "./components/CommunityLive";
 import MemberDirectory from "./components/MemberDirectory";
+import SettingsHub from "./components/SettingsHub";
 
 
 
@@ -686,16 +687,13 @@ export default function App() {
             </div>}
             {activeView === "autour-de-vous" && <AroundYou neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />}
             {activeView === "notifications" && <NotificationsHub userId={session.user.id} />}
-            {activeView === "parametres" && <section className="settings-hub" aria-label="Paramètres du compte">
-              <div className="settings-intro"><span className="eyebrow">VOTRE ESPACE</span><h2>Réglez votre expérience KOUMA</h2><p>Gérez les informations de votre compte et retrouvez les espaces de confidentialité, de notifications et de sécurité.</p></div>
-              <div className="settings-grid">
-                <button type="button" className="settings-card" onClick={() => setShowProfileModal(true)}><span className="settings-card-icon"><UserRound size={21}/></span><span><strong>Compte et profil</strong><small>Nom, identifiant, photo, ville et présentation.</small></span><ArrowRight size={17}/></button>
-                <button type="button" className="settings-card" onClick={() => setShowProfileModal(true)}><span className="settings-card-icon"><LockKeyhole size={21}/></span><span><strong>Confidentialité</strong><small>Contrôlez votre présence dans l’annuaire KOUMA.</small></span><ArrowRight size={17}/></button>
-                <button type="button" className="settings-card" onClick={() => navigateToView("notifications")}><span className="settings-card-icon"><Bell size={21}/></span><span><strong>Notifications</strong><small>Consultez vos alertes et votre activité récente.</small></span><ArrowRight size={17}/></button>
-                <button type="button" className="settings-card" onClick={() => navigateToView("securite")}><span className="settings-card-icon"><ShieldCheck size={21}/></span><span><strong>Confiance et sécurité</strong><small>Accédez aux outils de protection et de signalement.</small></span><ArrowRight size={17}/></button>
-              </div>
-              <div className="settings-account-note"><strong>Session active</strong><span>{session.user.email || session.user.phone || "Compte KOUMA"}</span><small>Pour fermer votre session sur cet appareil, utilisez le bouton de déconnexion en haut de l’écran.</small></div>
-            </section>}
+            {activeView === "parametres" && <SettingsHub
+              accountLabel={session.user.email || session.user.phone || "Compte KOUMA"}
+              isDiscoverable={profile.is_discoverable ?? true}
+              onEditProfile={() => setShowProfileModal(true)}
+              onOpenNotifications={() => navigateToView("notifications")}
+              onOpenSecurity={() => navigateToView("securite")}
+            />}
             {activeView === "marche-quartier" && <NeighborhoodMarket userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
             {activeView === "annonces-evenements" && <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} />}
             {activeView === "live" && <CommunityLive userId={session.user.id} city={profile.city || "Bouaké"} isModerator={isTrustStaff} />}
