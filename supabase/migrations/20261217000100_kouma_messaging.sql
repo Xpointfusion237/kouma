@@ -30,6 +30,18 @@ create table if not exists public.messages (
   constraint messages_body_length check (char_length(btrim(body)) between 1 and 4000)
 );
 
+-- Compléter les tables créées avant cette migration, sans effacer les données.
+alter table public.conversations add column if not exists title text;
+alter table public.conversations add column if not exists is_group boolean not null default false;
+alter table public.conversations add column if not exists created_at timestamptz not null default now();
+
+alter table public.conversation_members add column if not exists joined_at timestamptz not null default now();
+alter table public.conversation_members add column if not exists last_read_at timestamptz;
+
+alter table public.messages add column if not exists created_at timestamptz not null default now();
+alter table public.messages add column if not exists edited_at timestamptz;
+alter table public.messages add column if not exists read_at timestamptz;
+
 create index if not exists conversation_members_user_idx on public.conversation_members(user_id, joined_at desc);
 create index if not exists messages_conversation_created_idx on public.messages(conversation_id, created_at desc);
 create index if not exists messages_unread_idx on public.messages(conversation_id, read_at) where read_at is null;
@@ -138,7 +150,12 @@ revoke all on function public.mark_kouma_messages_read(uuid) from public;
 grant execute on function public.mark_kouma_messages_read(uuid) to authenticated;
 
 grant select, insert on public.conversations to authenticated;
-grant select, insert, update on public.conversation_members to authenticated;
+-- Empêcher la modification des identifiants de participation.
+-- L'application n'a besoin de modifier que le marqueur last_read_at.
+revoke update on public.conversation_members from authenticated;
+grant update (last_read_at) on public.conversation_members to authenticated;
+
+grant select, insert on public.conversation_members to authenticated;
 grant select, insert on public.messages to authenticated;
 
 -- Activer les événements temps réel sans ajouter deux fois les mêmes tables.
