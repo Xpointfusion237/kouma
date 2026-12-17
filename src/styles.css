@@ -1130,3 +1130,23 @@ html[data-kouma-theme="dark"] .kouma-ai-hero h2,html[data-kouma-theme="dark"] .k
 html[data-kouma-theme="dark"] .kouma-ai-hero > p,html[data-kouma-theme="dark"] .kouma-ai-usecases article p,html[data-kouma-theme="dark"] .kouma-ai-composer-copy span,html[data-kouma-theme="dark"] .kouma-ai-honesty { color:#a8b7c9; }
 html[data-kouma-theme="dark"] .kouma-ai-usecases article,html[data-kouma-theme="dark"] .kouma-ai-composer,html[data-kouma-theme="dark"] .kouma-ai-honesty { border-color:#34445a; background:#203249; }
 html[data-kouma-theme="dark"] .kouma-ai-city { border-color:#34445a; background:#172538; color:#a8b7c9; }
+
+/* Accessibilité : taille de lecture et contraste renforcé */
+html[data-kouma-text-size="large"] { font-size:18px; }
+html[data-kouma-text-size="xlarge"] { font-size:20px; }
+.settings-accessibility-control { display:grid; gap:12px; padding:14px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+.settings-accessibility-control > div:first-child strong,.settings-accessibility-control > div:first-child small { display:block; }
+.settings-accessibility-control > div:first-child strong { color:#26384d; font-size:13px; }
+.settings-accessibility-control > div:first-child small { margin-top:4px; color:#64748b; font-size:11px; }
+.settings-text-size-options { display:flex; gap:8px; flex-wrap:wrap; }
+.settings-text-size-options button { min-height:38px; padding:8px 12px; border:1px solid #d6dee8; border-radius:8px; background:#f8fafc; color:#334155; font-size:12px; font-weight:700; cursor:pointer; }
+.settings-text-size-options button.active { border-color:#1a4d8f; background:#eaf1f9; color:#1a4d8f; }
+html.kouma-high-contrast body { color:#080d16; }
+html.kouma-high-contrast a { color:#003b80; text-decoration-thickness:2px; }
+html.kouma-high-contrast button,html.kouma-high-contrast input,html.kouma-high-contrast select,html.kouma-high-contrast textarea { border-width:2px !important; }
+html.kouma-high-contrast :focus-visible { outline:3px solid #ff8c00 !important; outline-offset:3px !important; }
+html[data-kouma-theme="dark"] .settings-accessibility-control { border-color:#34445a; background:#203249; }
+html[data-kouma-theme="dark"] .settings-accessibility-control > div:first-child strong { color:#e6edf6; }
+html[data-kouma-theme="dark"] .settings-accessibility-control > div:first-child small { color:#a8b7c9; }
+html[data-kouma-theme="dark"] .settings-text-size-options button { border-color:#465970; background:#172538; color:#e6edf6; }
+html[data-kouma-theme="dark"] .settings-text-size-options button.active { border-color:#8bb8ed; background:#294768; color:#fff; }
