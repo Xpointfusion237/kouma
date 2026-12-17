@@ -64,7 +64,21 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
   const invoke = async (body: Record<string, unknown>) => {
     if (!supabase) throw new Error("Service KOUMA indisponible.");
     const { data, error: fnError } = await supabase.functions.invoke("kouma-live", { body });
-    if (fnError) throw new Error(data?.error || fnError.message || "Le service Live est indisponible.");
+    if (fnError) {
+      // Supabase renvoie parfois le corps JSON de l'Edge Function dans context,
+      // et non dans data : le lire pour afficher la véritable cause du 4xx/5xx.
+      const context = (fnError as { context?: Response }).context;
+      const details = context instanceof Response
+        ? await context.clone().json().catch(() => null)
+        : null;
+      throw new Error(
+        details?.error ||
+        details?.message ||
+        data?.error ||
+        fnError.message ||
+        "Le service Live est indisponible."
+      );
+    }
     if (data?.error) throw new Error(data.error);
     return data;
   };
