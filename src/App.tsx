@@ -24,6 +24,7 @@ import CommunityComposer from "./components/CommunityComposer";
 import CommunityLive from "./components/CommunityLive";
 import MemberDirectory from "./components/MemberDirectory";
 import SettingsHub from "./components/SettingsHub";
+import MessagesHub from "./components/MessagesHub";
 
 
 
@@ -705,7 +706,7 @@ export default function App() {
             {activeView === "mobilite" && <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
             {activeView === "savoirs" && <KnowledgeHub userId={session.user.id} />}
             {activeView === "securite" && <TrustSafetyHub userId={session.user.id} isTrustStaff={isTrustStaff} />}
-            {activeView === "messages" && <div className="workspace-placeholder"><MessageCircle size={30}/><h2>Messagerie en préparation</h2><p>La messagerie sera affichée ici lorsqu’elle sera reliée à ses conversations et à la synchronisation sécurisée.</p><span>Bientôt disponible</span></div>}
+            {activeView === "messages" && <MessagesHub onExploreMembers={() => navigateToView("communaute")} />}
             {activeView === "mesh" && <div className="workspace-placeholder"><Radio size={30}/><h2>Mesh communautaire</h2><p>La découverte Bluetooth est en cours d’intégration. Le transport réel des messages entre téléphones n’est pas encore activé.</p><span>Développement natif en cours</span></div>}
             {activeView === "kouma-ai" && <div className="workspace-placeholder"><Activity size={30}/><h2>KOUMA AI</h2><p>L’assistant sera disponible dans cet espace lorsque ses fonctions seront connectées à des services réels.</p><span>Bientôt disponible</span></div>}
             {canManageNeighborhoods && activeView === "securite" && <NeighborhoodAdmin userId={session.user.id} />}
