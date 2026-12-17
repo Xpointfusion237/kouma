@@ -618,7 +618,7 @@ export default function App() {
             <span className="sidebar-brand-mark"><Radio size={30} /></span>
             <span><strong>KOUMA</strong><small>La parole qui circule.</small></span>
           </a>
-          <div className="sidebar-city-label"><MapPin size={13} /> BOUAKÉ · VOTRE VILLE, VOTRE RÉSEAU</div>
+          <div className="sidebar-city-label"><MapPin size={13} /> {(profile.city || "Bouaké").trim().toLocaleUpperCase("fr")} · VOTRE VILLE, VOTRE RÉSEAU</div>
           <nav className="sidebar-navigation" aria-label="Navigation principale">
             {[
               { title: "FIL & ÉCHANGES", items: [["accueil","Accueil",Activity],["messages","Messages",MessageCircle],["notifications","Notifications",Bell],["communaute","Communauté",Users],["live","Live vidéo",Radio]] },
@@ -638,7 +638,7 @@ export default function App() {
             ))}
           </nav>
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Mesh communautaire</strong><small>La proximité continue de se développer, même sans Internet.</small></div></div>
-          <div className="sidebar-city"><div className="sidebar-city-visual" aria-hidden="true"><MapPin size={28} /></div><strong>Bouaké</strong><small>Notre ville, notre force</small></div>
+          <div className="sidebar-city"><div className="sidebar-city-visual" aria-hidden="true"><MapPin size={28} /></div><strong>{(profile.city || "Bouaké").trim()}</strong><small>Notre ville, notre force</small></div>
         </aside>
         <main className="content" id="page-content">
           {activeView === "accueil" && <>
@@ -701,7 +701,7 @@ export default function App() {
             <div className="footer-brand"><span className="footer-mark"><Radio size={31} /></span><div><strong>KOUMA</strong><small>La parole qui circule.</small></div></div>
             <div className="footer-column"><strong>Liens utiles</strong><button type="button" onClick={() => navigateToView("accueil")}>Accueil</button><button type="button" onClick={() => navigateToView("autour-de-vous")}>Autour de vous</button><button type="button" onClick={() => setShowProfileModal(true)}>Mon profil</button></div>
             <div className="footer-column"><strong>Nos partenaires</strong><a href="https://xpointfusion.org" target="_blank" rel="noreferrer">XpointFusion.org</a><a href="https://glovoapp.com" target="_blank" rel="noreferrer">Glovo</a><a href="https://yango.com" target="_blank" rel="noreferrer">Yango</a></div>
-            <div className="footer-column"><strong>KOUMA</strong><span>Bouaké · Côte d’Ivoire</span><span>Connecter les personnes, même sans Internet.</span></div>
+            <div className="footer-column"><strong>KOUMA</strong><span>{(profile.city || "Bouaké").trim()} · {profile.country_code === "CI" || !profile.country_code ? "Côte d’Ivoire" : "Afrique"}</span><span>Connecter les personnes, même sans Internet.</span></div>
             <div className="footer-bottom"><span>© {new Date().getFullYear()} KOUMA</span><span>Ensemble, faisons de KOUMA un réseau utile à tous.</span></div>
           </footer>
         </main>
