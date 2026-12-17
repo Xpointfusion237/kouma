@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertTriangle, Bell, CheckCircle2, Clock3, MapPin, RefreshCw, ShieldCheck, Siren, XCircle } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, Clock3, MapPin, RefreshCw, ShieldCheck, Siren, XCircle }, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type AlertItem = {
@@ -32,6 +32,7 @@ const verificationLabel = (value: string) => value === "officially_confirmed" ? 
 export default function CommunityAlerts({ userId, neighborhoodId, isAdmin, city: profileCity }: Props) {
   const city = profileCity?.trim() || "Bouaké";
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [authors, setAuthors] = useState<Record<string, { name: string; username: string; avatarUrl: string | null }>>({});
   const [myFeedback, setMyFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -57,6 +58,16 @@ export default function CommunityAlerts({ userId, neighborhoodId, isAdmin, city:
     ]);
     if (alertResult.error || feedbackResult.error) setError("Certaines alertes n'ont pas pu être chargées. Actualisez ou vérifiez vos accès.");
     setAlerts(alertResult.data || []);
+    const authorIds = [...new Set((alertResult.data || []).map((item: any) => item.author_id).filter(Boolean))];
+    const nextAuthors: Record<string, { name: string; username: string; avatarUrl: string | null }> = {};
+    if (authorIds.length) {
+      const { data: profiles } = await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path").in("id", authorIds);
+      const paths = [...new Set((profiles || []).map((profile: any) => profile.avatar_path).filter(Boolean))] as string[];
+      const urls: Record<string, string> = {};
+      if (paths.length) { const { data: signed } = await supabase.storage.from("kouma-avatars").createSignedUrls(paths, 3600); (signed || []).forEach((entry: any) => { if (entry.path && entry.signedUrl) urls[entry.path] = entry.signedUrl; }); }
+      (profiles || []).forEach((profile: any) => { nextAuthors[profile.id] = { name: profile.display_name || profile.username || "Membre KOUMA", username: profile.username || "", avatarUrl: profile.avatar_path ? urls[profile.avatar_path] || null : null }; });
+    }
+    setAuthors(nextAuthors);
     setMyFeedback(feedbackResult.data || []);
     setLoading(false);
   }, [userId]);
@@ -209,7 +220,7 @@ export default function CommunityAlerts({ userId, neighborhoodId, isAdmin, city:
                       <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800 }}>{typeLabel(alert.alert_type).toUpperCase()}</span>
                       <span style={{ color: alert.severity === "critical" || alert.severity === "high" ? "#a33a32" : "#687386", fontSize: 10, fontWeight: 700 }}>{severityLabel(alert.severity)}</span>
                     </div>
-                    <h3 style={{ margin: "5px 0 3px", color: "#172033", fontSize: 16 }}>{alert.title}</h3>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 7 }}>{authors[alert.author_id]?.avatarUrl ? <img src={authors[alert.author_id].avatarUrl!} alt="" style={{ width: 30, height: 30, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 30, height: 30, borderRadius: "50%", display: "grid", placeItems: "center", background: "#edf3fa", color: "#1a4d8f" }}><UserRound size={15} /></span>}<span style={{ fontSize: 12, color: "#475467" }}><strong style={{ display: "block", color: "#172033" }}>{authors[alert.author_id]?.name || "Membre KOUMA"}</strong>{authors[alert.author_id]?.username ? `@${authors[alert.author_id].username}` : "Profil public non renseigné"}</span></div><h3 style={{ margin: "5px 0 3px", color: "#172033", fontSize: 16 }}>{alert.title}</h3>
                   </div>
                   <span style={{ padding: "5px 8px", borderRadius: 20, background: active ? "#edf8f1" : "#f1f3f6", color: active ? "#17633c" : "#687386", fontSize: 10, fontWeight: 700 }}>{statusLabel(alert.status)}</span>
                 </div>
