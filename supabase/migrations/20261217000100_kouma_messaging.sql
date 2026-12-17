@@ -63,7 +63,7 @@ grant execute on function private.is_kouma_conversation_member(uuid) to authenti
 drop policy if exists "Members can read their conversations" on public.conversations;
 create policy "Members can read their conversations" on public.conversations
 for select to authenticated
-using (private.is_kouma_conversation_member(id));
+using (created_by = (select auth.uid()) or private.is_kouma_conversation_member(id));
 
 drop policy if exists "Users create conversations" on public.conversations;
 create policy "Users create conversations" on public.conversations
@@ -75,15 +75,25 @@ create policy "Members can read conversation participants" on public.conversatio
 for select to authenticated
 using (private.is_kouma_conversation_member(conversation_id));
 
+create or replace function private.is_kouma_conversation_creator(p_conversation_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.conversations c
+    where c.id = p_conversation_id and c.created_by = (select auth.uid())
+  );
+$;
+revoke all on function private.is_kouma_conversation_creator(uuid) from public;
+grant execute on function private.is_kouma_conversation_creator(uuid) to authenticated;
+
 drop policy if exists "Conversation creator adds participants" on public.conversation_members;
 create policy "Conversation creator adds participants" on public.conversation_members
 for insert to authenticated
-with check (
-  exists (
-    select 1 from public.conversations c
-    where c.id = conversation_id and c.created_by = (select auth.uid())
-  )
-);
+with check (private.is_kouma_conversation_creator(conversation_id));
 
 drop policy if exists "Members update their read marker" on public.conversation_members;
 create policy "Members update their read marker" on public.conversation_members
