@@ -121,6 +121,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+
 as $
 begin
   if not private.is_kouma_conversation_member(p_conversation_id) then
