@@ -367,6 +367,12 @@ a { color: inherit; text-decoration: none; }
   color:#d8e6f7; font-size:8px; font-weight:800; line-height:1.4;
 }
 .sidebar .side-caption { margin:0 0 9px 9px; color:#a9c3e3; }
+.sidebar-navigation { display:grid; gap:13px; }
+.sidebar-nav-group { display:grid; gap:3px; }
+.sidebar-nav-group .side-caption { margin:0 0 5px 9px; color:#a9c3e3; font-size:9px; letter-spacing:.13em; }
+.sidebar-nav-group .side-link { margin:0; min-height:39px; padding:9px 10px; }
+.sidebar-nav-group .side-link span:nth-child(2) { flex:1; min-width:0; }
+.sidebar-nav-group .side-link.active { box-shadow:inset 3px 0 0 #ff8c00; }
 .sidebar .side-link {
   min-height:38px; gap:10px; margin-bottom:4px; padding:9px 10px;
   border-radius:8px; color:#e7f0fc; font-size:11px; font-weight:600;
