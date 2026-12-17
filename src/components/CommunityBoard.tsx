@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Megaphone, RefreshCw, Send } from "lucide-react";
+import { CalendarDays, Megaphone, RefreshCw, Send, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Props = { userId: string; neighborhoodId: string | null; isModerator: boolean; city?: string | null };
+type PublicAuthor = { name: string; username: string; avatarUrl: string | null };
 type Item = { id: string; title: string; body?: string; description?: string; venue?: string; starts_at?: string; ends_at?: string; expires_at?: string; city?: string; visibility: string; neighborhood_id: string | null; status: string; author_id: string; created_at?: string };
 const box: React.CSSProperties = { border: "1px solid #e2e8f0", borderRadius: 12, padding: 14, background: "#fff" };
 const field: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: 10, border: "1px solid #cbd5e1", borderRadius: 8, marginTop: 4 };
@@ -14,6 +15,7 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator, ci
  const [tab,setTab]=useState<"announcements"|"events">("announcements");
  const [announcements,setAnnouncements]=useState<Item[]>([]);
  const [events,setEvents]=useState<Item[]>([]);
+ const [authors,setAuthors]=useState<Record<string,PublicAuthor>>({});
  const [responses,setResponses]=useState<Record<string,string>>({});
  const [form,setForm]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[venue,setVenue]=useState("");
@@ -30,6 +32,16 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator, ci
   ]);
   if(a.error||e.error||r.error)setError("Certaines publications ne sont pas accessibles.");
   setAnnouncements(a.data||[]);setEvents(e.data||[]);
+  const authorIds=[...new Set([...(a.data||[]),...(e.data||[])].map((item:any)=>item.author_id).filter(Boolean))];
+  const nextAuthors:Record<string,PublicAuthor>={};
+  if(authorIds.length){
+   const {data:profiles}=await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path").in("id",authorIds);
+   const paths=[...new Set((profiles||[]).map((p:any)=>p.avatar_path).filter(Boolean))] as string[];
+   const urls:Record<string,string>={};
+   if(paths.length){const {data:signed}=await supabase.storage.from("kouma-avatars").createSignedUrls(paths,3600);(signed||[]).forEach((x:any)=>{if(x.path&&x.signedUrl)urls[x.path]=x.signedUrl;});}
+   (profiles||[]).forEach((p:any)=>{nextAuthors[p.id]={name:p.display_name||p.username||"Membre KOUMA",username:p.username||"",avatarUrl:p.avatar_path?urls[p.avatar_path]||null:null};});
+  }
+  setAuthors(nextAuthors);
   setResponses(Object.fromEntries((r.data||[]).map((x:any)=>[x.event_id,x.response])));
   setLoading(false);
  },[userId,city]);
@@ -102,6 +114,7 @@ export default function CommunityBoard({ userId, neighborhoodId, isModerator, ci
   {notice&&<p role="status" style={{...muted,color:"#166534"}}>{notice}</p>}{error&&<p role="alert" style={{...muted,color:"#b91c1c"}}>{error}</p>}
   {loading?<p style={muted}>Chargement…</p>:<div style={{display:"grid",gap:10}}>
    {visibleItems.map(x=><article key={x.id} style={box}>
+    <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>{authors[x.author_id]?.avatarUrl?<img src={authors[x.author_id].avatarUrl!} alt="" style={{width:30,height:30,borderRadius:"50%",objectFit:"cover"}}/>:<span style={{width:30,height:30,borderRadius:"50%",display:"grid",placeItems:"center",background:"#edf3fa",color:"#1a4d8f"}}><UserRound size={15}/></span>}<span style={{fontSize:12,color:"#475467"}}><strong style={{display:"block",color:"#172033"}}>{authors[x.author_id]?.name||"Membre KOUMA"}</strong>{authors[x.author_id]?.username?`@${authors[x.author_id].username}`:"Profil public non renseigné"}</span></div>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><strong>{x.title}</strong>{x.status!=="published"&&<small style={{color:"#9a3412"}}>En attente de validation</small>}</div>
     <p style={{...muted,whiteSpace:"pre-wrap"}}>{tab==="events"?x.description:x.body}</p>
     {tab==="events"?<p style={muted}><CalendarDays size={13}/> {new Date(x.starts_at!).toLocaleString("fr-FR")} – {new Date(x.ends_at!).toLocaleString("fr-FR")}<br/>{x.venue}</p>:<p style={muted}>Expire le {new Date(x.expires_at!).toLocaleDateString("fr-FR")}</p>}
