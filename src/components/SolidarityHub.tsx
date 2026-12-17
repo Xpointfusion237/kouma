@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { CheckCircle2, HandHeart, Plus, RefreshCw, Send, XCircle }, UserRound } from "lucide-react";
+import { CheckCircle2, HandHeart, Plus, RefreshCw, Send, XCircle, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Post = {
