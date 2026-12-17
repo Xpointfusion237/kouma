@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Activity, ArrowRight, Bell, BookOpen, BriefcaseBusiness, Camera, Compass, Image as ImageIcon,
@@ -6,26 +6,26 @@ import {
   ShoppingBag, Users, Wrench, X, LogOut, LockKeyhole, Mail, Phone, UserRound, Save, AtSign, Search, Settings
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
-import NeighborhoodAdmin from "./components/NeighborhoodAdmin";
-import NeighborhoodPreference from "./components/NeighborhoodPreference";
-import ServiceHub from "./components/ServiceHub";
-import NeighborhoodMarket from "./components/NeighborhoodMarket";
-import CommunityAlerts from "./components/CommunityAlerts";
-import CommunityMobility from "./components/CommunityMobility";
-import SolidarityHub from "./components/SolidarityHub";
-import OpportunitiesHub from "./components/OpportunitiesHub";
-import AroundYou from "./components/AroundYou";
-import CommunityBoard from "./components/CommunityBoard";
-import KnowledgeHub from "./components/KnowledgeHub";
-import TrustSafetyHub from "./components/TrustSafetyHub";
-import NotificationsHub from "./components/NotificationsHub";
-import TrendingNow from "./components/TrendingNow";
-import CommunityComposer from "./components/CommunityComposer";
-import CommunityLive from "./components/CommunityLive";
-import MemberDirectory from "./components/MemberDirectory";
-import SettingsHub from "./components/SettingsHub";
-import MessagesHub from "./components/MessagesHub";
-import KoumaAIHub from "./components/KoumaAIHub";
+const NeighborhoodAdmin = lazy(() => import("./components/NeighborhoodAdmin"));
+const NeighborhoodPreference = lazy(() => import("./components/NeighborhoodPreference"));
+const ServiceHub = lazy(() => import("./components/ServiceHub"));
+const NeighborhoodMarket = lazy(() => import("./components/NeighborhoodMarket"));
+const CommunityAlerts = lazy(() => import("./components/CommunityAlerts"));
+const CommunityMobility = lazy(() => import("./components/CommunityMobility"));
+const SolidarityHub = lazy(() => import("./components/SolidarityHub"));
+const OpportunitiesHub = lazy(() => import("./components/OpportunitiesHub"));
+const AroundYou = lazy(() => import("./components/AroundYou"));
+const CommunityBoard = lazy(() => import("./components/CommunityBoard"));
+const KnowledgeHub = lazy(() => import("./components/KnowledgeHub"));
+const TrustSafetyHub = lazy(() => import("./components/TrustSafetyHub"));
+const NotificationsHub = lazy(() => import("./components/NotificationsHub"));
+const TrendingNow = lazy(() => import("./components/TrendingNow"));
+const CommunityComposer = lazy(() => import("./components/CommunityComposer"));
+const CommunityLive = lazy(() => import("./components/CommunityLive"));
+const MemberDirectory = lazy(() => import("./components/MemberDirectory"));
+const SettingsHub = lazy(() => import("./components/SettingsHub"));
+const MessagesHub = lazy(() => import("./components/MessagesHub"));
+const KoumaAIHub = lazy(() => import("./components/KoumaAIHub"));
 
 
 
@@ -643,6 +643,7 @@ export default function App() {
           <div className="sidebar-note"><span className="note-dot" /><div><strong>Mesh communautaire</strong><small>La proximité continue de se développer, même sans Internet.</small></div></div>
           <div className="sidebar-city"><div className="sidebar-city-visual" aria-hidden="true"><MapPin size={28} /></div><strong>{(profile.city || "Bouaké").trim()}</strong><small>Notre ville, notre force</small></div>
         </aside>
+        <Suspense fallback={<div className="workspace-loading" role="status" aria-live="polite">Chargement de cet espace…</div>}>
         <main className="content" id="page-content">
           {activeView === "accueil" && <>
             <section className="home-hero">
@@ -721,6 +722,7 @@ export default function App() {
             <div className="footer-bottom"><span>© {new Date().getFullYear()} KOUMA</span><span>Ensemble, faisons de KOUMA un réseau utile à tous.</span></div>
           </footer>
         </main>
+        </Suspense>
       </div>
       {showProfileModal && (
         <div className="kouma-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShowProfileModal(false); }}>
