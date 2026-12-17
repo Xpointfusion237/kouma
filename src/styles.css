@@ -1208,3 +1208,16 @@ html[data-kouma-theme="dark"] .messages-conversation-item:hover,html[data-kouma-
 html[data-kouma-theme="dark"] .messages-bubble,html[data-kouma-theme="dark"] .messages-new-modal,html[data-kouma-theme="dark"] .messages-composer { border-color:#34445a; background:#203249; }
 html[data-kouma-theme="dark"] .messages-bubble-row.mine .messages-bubble { background:#294565; }
 html[data-kouma-theme="dark"] .messages-composer textarea,html[data-kouma-theme="dark"] .messages-member-results button { border-color:#34445a; background:#172538; color:#e6edf6; }
+
+.messages-new-mode { display:flex; gap:6px; margin:0 0 12px; padding:4px; border-radius:10px; background:#f1f5f9; }
+.messages-new-mode button { flex:1; padding:9px; border:0; border-radius:8px; background:transparent; color:#64748b; font-size:11px; font-weight:800; cursor:pointer; }
+.messages-new-mode button.active { background:white; color:#1A4D8F; box-shadow:0 1px 3px #0f172a12; }
+.messages-group-title { display:grid; gap:6px; margin-bottom:11px; color:#334155; font-size:11px; font-weight:700; }
+.messages-group-title input { width:100%; padding:10px 12px; border:1px solid #dce4ee; border-radius:9px; color:#1f2937; font:inherit; font-weight:400; }
+.messages-member-results button.chosen { background:#edf4fb; }
+.messages-member-results button.chosen > svg:last-child { color:#1A4D8F; }
+.messages-create-group { align-self:stretch; justify-content:center; margin-top:12px; }
+html[data-kouma-theme="dark"] .messages-new-mode { background:#142235; }
+html[data-kouma-theme="dark"] .messages-new-mode button.active { background:#294565; color:#e6edf6; }
+html[data-kouma-theme="dark"] .messages-group-title { color:#e6edf6; }
+html[data-kouma-theme="dark"] .messages-group-title input { border-color:#34445a; background:#172538; color:#e6edf6; }
