@@ -708,7 +708,7 @@ export default function App() {
             {activeView === "mobilite" && <CommunityMobility userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isAdmin={canManageNeighborhoods} city={profile.city || "Bouaké"} />}
             {activeView === "savoirs" && <KnowledgeHub userId={session.user.id} />}
             {activeView === "securite" && <TrustSafetyHub userId={session.user.id} isTrustStaff={isTrustStaff} />}
-            {activeView === "messages" && <MessagesHub onExploreMembers={() => navigateToView("communaute")} />}
+            {activeView === "messages" && <MessagesHub userId={session.user.id} onExploreMembers={() => navigateToView("communaute")} />}
             {activeView === "mesh" && <div className="workspace-placeholder"><Radio size={30}/><h2>Mesh communautaire</h2><p>La découverte Bluetooth est en cours d’intégration. Le transport réel des messages entre téléphones n’est pas encore activé.</p><span>Développement natif en cours</span></div>}
             {activeView === "kouma-ai" && <KoumaAIHub city={(profile.city || "Bouaké").trim()} />}
             {canManageNeighborhoods && activeView === "securite" && <NeighborhoodAdmin userId={session.user.id} />}
