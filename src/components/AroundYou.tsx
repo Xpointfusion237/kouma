@@ -414,7 +414,8 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
 
       <div className="kouma-live-map">
         <iframe title="Carte OpenStreetMap des membres KOUMA en Afrique" src={mapUrl} loading="lazy" />
-        <button type="button" onClick={() => void load()} disabled={loading} style={{ ...button, position: "absolute", zIndex: 7, top: 12, right: 12, minHeight: 36, background: "rgba(255,255,255,.18)", color: "#1a4d8f" }}><RefreshCw size={16} /> Actualiser</button>\n        <div style={{ position: "absolute", zIndex: 6, top: 12, left: 12, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 8, width: "min(230px, calc(100% - 24px))", padding: 10, border: "1px solid rgba(203,213,225,.55)", borderRadius: 10, background: "rgba(255,255,255,.22)", backdropFilter: "blur(5px)" }}>
+        <button type="button" onClick={() => void load()} disabled={loading} style={{ ...button, position: "absolute", zIndex: 7, top: 12, right: 12, minHeight: 36, background: "rgba(255,255,255,.18)", color: "#1a4d8f" }}><RefreshCw size={16} /> Actualiser</button>
+        <div style={{ position: "absolute", zIndex: 6, top: 12, left: 12, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 8, width: "min(230px, calc(100% - 24px))", padding: 10, border: "1px solid rgba(203,213,225,.55)", borderRadius: 10, background: "rgba(255,255,255,.22)", backdropFilter: "blur(5px)" }}>
           <button type="button" style={{ ...button, width: "100%", background: "transparent", color: myLocationShared ? "#9a3412" : "#1a4d8f" }} onClick={() => void togglePublicLocation()} disabled={locationBusy}>
             <MapPin size={16} /> {locationBusy ? "Mise à jour…" : myLocationShared ? "Arrêter le partage GPS" : "Partager ma position GPS"}
           </button>
