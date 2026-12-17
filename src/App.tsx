@@ -654,7 +654,7 @@ export default function App() {
               <section className="home-main-column" aria-label="Fil communautaire">
                 <TrendingNow />
                 <CommunityComposer userId={session.user.id} isModerator={isTrustStaff} profile={profile} avatarUrl={profileAvatarUrl} neighborhoodId={profile.neighborhood_id || null} city={profile.city || "Bouaké"} />
-                <div className="home-section-title"><div><span className="eyebrow">VIE LOCALE</span><h2>Votre communauté à Bouaké</h2></div></div>
+                <div className="home-section-title"><div><span className="eyebrow">VIE LOCALE</span><h2>Votre communauté à {(profile.city || "Bouaké").trim()}</h2></div></div>
                 <CommunityBoard userId={session.user.id} neighborhoodId={profile.neighborhood_id || null} isModerator={isTrustStaff} city={profile.city || "Bouaké"} />
                 <MemberDirectory userId={session.user.id} profile={profile} avatarUrl={profileAvatarUrl} />
               </section>
