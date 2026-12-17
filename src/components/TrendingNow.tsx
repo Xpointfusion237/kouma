@@ -38,7 +38,7 @@ export default function TrendingNow() {
   const Icon = categories.find(item => item.name === category)?.icon || Cpu;
 
   return (
-    <section className="trending-section" aria-label="Tendances du moment">
+    <section className="trending-section kouma-trends-home" aria-label="Tendances du moment">
       <div className="trending-heading">
         <div className="trending-title">
           <span className="trending-flame"><Flame size={19} /></span>
@@ -61,7 +61,7 @@ export default function TrendingNow() {
       <div className="trending-viewport">
         <div className={`trending-track${paused ? " is-paused" : ""}`} key={category}>
           {[...visible, ...visible].map((item, index) => (
-            <article className="trending-card" key={item.title + index} aria-hidden={index >= visible.length}>
+            <article className="trending-card kouma-trend-card" key={item.title + index} aria-hidden={index >= visible.length}>
               <img className="trending-card-image" src={item.image} alt={item.imageAlt} loading="lazy" />
               <div className="trending-card-top"><span className="trending-card-icon"><Icon size={23} /></span><span className="trending-signal">{item.signal}</span></div>
               <h3>{item.title}</h3>
