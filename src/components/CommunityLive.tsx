@@ -332,7 +332,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     if (!supabase || !activeRoom || (activeRoom.host_id !== userId && !isModerator)) return;
     const { error: reviewError } = await supabase.from("community_live_join_requests").update({ status, reviewed_by: userId, reviewed_at: new Date().toISOString() }).eq("id", request.id);
     if (reviewError) setError("Impossible de traiter cette demande.");
-    else { setNotice(status === "approved" ? "Demande acceptée. La prise de parole audio multi-intervenants n’est pas encore activée." : "Demande refusée."); await loadRoomContent(activeRoom.id); }
+    else { setNotice(status === "approved" ? "Demande acceptée. Le membre peut maintenant activer son micro." : "Demande refusée."); await loadRoomContent(activeRoom.id); }
   }
 
   async function endBroadcast() {
@@ -387,7 +387,7 @@ export default function CommunityLive({ userId, city, isModerator }: Props) {
     </section>}
 
     {activeRoom && <section style={{ ...panel, padding: 0, overflow: "hidden" }}>
-      {isHost && <audio ref={hostSpeakerAudioRef} autoPlay playsInline style={{ display: "none" }}/>
+      {isHost && <audio ref={hostSpeakerAudioRef} autoPlay controls playsInline style={{ width: "100%", padding: 8, background: "#f4f7fb" }}/>
       <div style={{ padding: "12px 16px", display: "flex", alignItems: "center", gap: 9, borderBottom: "1px solid #e7edf4" }}>
         <span style={{ width: 9, height: 9, borderRadius: 20, background: "#e34b4b" }}/><strong style={{ color: "#172b45", flex: 1 }}>{activeRoom.title}</strong><span style={mutedText}>{activeRoom.city}</span>
         <button onClick={endBroadcast} style={{ ...secondary, color: "#b42318", padding: "7px 10px" }} disabled={busy}><Square size={14}/> {isHost || isModerator ? "Terminer" : "Quitter"}</button>
