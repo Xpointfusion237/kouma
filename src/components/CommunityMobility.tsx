@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Activity, Bus, CheckCircle2, Clock3, MapPin, RefreshCw, ShieldCheck, Signpost, XCircle } from "lucide-react";
+import { Activity, Bus, CheckCircle2, Clock3, MapPin, RefreshCw, ShieldCheck, Signpost, XCircle, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Report = {
@@ -10,6 +10,7 @@ type Report = {
   public_latitude: number | null; public_longitude: number | null;
 };
 type Feedback = { report_id: string; feedback_type: string };
+type PublicAuthor = { name: string; username: string; avatarUrl: string | null };
 type Props = { userId: string; neighborhoodId: string | null; isAdmin: boolean; city?: string | null };
 
 const types = [
@@ -33,6 +34,7 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin, cit
   const city = profileCity?.trim() || "Bouaké";
   const [reports, setReports] = useState<Report[]>([]);
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
+  const [authors, setAuthors] = useState<Record<string, PublicAuthor>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,7 +60,17 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin, cit
       supabase.from("mobility_feedback").select("report_id,feedback_type").eq("user_id", userId)
     ]);
     if (r.error || f.error) setError("Impossible de charger toutes les informations mobilité. Vérifiez les accès puis actualisez.");
-    setReports(r.data || []); setFeedbacks(f.data || []); setLoading(false);
+    setReports(r.data || []); setFeedbacks(f.data || []);
+    const authorIds = [...new Set((r.data || []).map((report: any) => report.user_id).filter(Boolean))];
+    const nextAuthors: Record<string, PublicAuthor> = {};
+    if (authorIds.length) {
+      const { data: profiles } = await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path").in("id", authorIds);
+      const paths = [...new Set((profiles || []).map((profile: any) => profile.avatar_path).filter(Boolean))] as string[];
+      const urls: Record<string, string> = {};
+      if (paths.length) { const { data: signed } = await supabase.storage.from("kouma-avatars").createSignedUrls(paths, 3600); (signed || []).forEach((item: any) => { if (item.path && item.signedUrl) urls[item.path] = item.signedUrl; }); }
+      (profiles || []).forEach((profile: any) => { nextAuthors[profile.id] = { name: profile.display_name || profile.username || "Membre KOUMA", username: profile.username || "", avatarUrl: profile.avatar_path ? urls[profile.avatar_path] || null : null }; });
+    }
+    setAuthors(nextAuthors); setLoading(false);
   }, [userId]);
 
   useEffect(() => {
@@ -171,6 +183,10 @@ export default function CommunityMobility({ userId, neighborhoodId, isAdmin, cit
           const own = report.user_id === userId; const feedback = feedbacks.find(f => f.report_id === report.id);
           return <article key={report.id} style={{ padding: 14, border: "1px solid #e5eaf0", borderRadius: 10, display: "grid", gap: 8 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 9, flexWrap: "wrap" }}><div><span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800 }}>{typeName(report.report_type).toUpperCase()}</span><h3 style={{ margin: "5px 0", color: "#172033", fontSize: 16 }}>{report.title}</h3></div><span style={{ padding: "5px 8px", borderRadius: 20, background: active ? "#edf8f1" : "#f1f3f6", color: active ? "#17633c" : "#687386", fontSize: 10, fontWeight: 700 }}>{statusName(report.status)}</span></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {authors[report.user_id]?.avatarUrl ? <img src={authors[report.user_id].avatarUrl!} alt="" style={{ width: 30, height: 30, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 30, height: 30, borderRadius: "50%", display: "grid", placeItems: "center", background: "#edf3fa", color: "#1a4d8f" }}><UserRound size={15} /></span>}
+              <span style={{ fontSize: 12, color: "#475467" }}><strong style={{ display: "block", color: "#172033" }}>{authors[report.user_id]?.name || "Membre KOUMA"}</strong>{authors[report.user_id]?.username ? `@${authors[report.user_id].username}` : "Profil public non renseigné"}</span>
+            </div>
             {report.description && <p style={{ margin: 0, color: "#4d596b", fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{report.description}</p>}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 12, color: "#687386", fontSize: 11 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><MapPin size={13} /> {report.location_label || report.city}</span>{Number.isFinite(report.public_latitude) && Number.isFinite(report.public_longitude) && <a href={`https://www.openstreetmap.org/?mlat=${report.public_latitude}&mlon=${report.public_longitude}#map=17/${report.public_latitude}/${report.public_longitude}`} target="_blank" rel="noreferrer" style={{ color: "#1a4d8f", fontWeight: 700 }}>Voir le point GPS</a>}<span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Clock3 size={13} /> {remaining(report.expires_at)}</span><span>Gravité : {severityName(report.severity)}</span><span>{new Date(report.created_at).toLocaleString("fr-FR")}</span></div>
             {active && !own && <div style={{ display: "flex", gap: 7, flexWrap: "wrap", borderTop: "1px solid #edf0f4", paddingTop: 9 }}>
