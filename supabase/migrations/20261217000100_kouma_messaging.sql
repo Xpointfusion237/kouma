@@ -81,12 +81,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.conversations c
     where c.id = p_conversation_id and c.created_by = (select auth.uid())
   );
-$;
+$$;
 revoke all on function private.is_kouma_conversation_creator(uuid) from public;
 grant execute on function private.is_kouma_conversation_creator(uuid) to authenticated;
 
@@ -122,7 +122,7 @@ language plpgsql
 security definer
 set search_path = ''
 
-as $
+as $$
 begin
   if not private.is_kouma_conversation_member(p_conversation_id) then
     raise exception 'Conversation inaccessible';
@@ -133,7 +133,7 @@ begin
     and sender_id <> (select auth.uid())
     and read_at is null;
 end;
-$;
+$$;
 revoke all on function public.mark_kouma_messages_read(uuid) from public;
 grant execute on function public.mark_kouma_messages_read(uuid) to authenticated;
 
