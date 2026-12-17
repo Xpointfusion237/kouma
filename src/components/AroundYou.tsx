@@ -405,30 +405,24 @@ export default function AroundYou({ neighborhoodId, city: profileCity, compact =
         <button style={button} onClick={() => void load()} disabled={loading}><RefreshCw size={16} /> Actualiser</button>
       </div>
 
-      <div style={{ display: "flex", gap: 9, flexWrap: "wrap", margin: "16px 0" }}>
-        <button style={{ ...button, background: gps ? "#e8f1fb" : "#1a4d8f", color: gps ? "#1a4d8f" : "#fff", borderColor: "#1a4d8f" }} onClick={locate}><Navigation size={16} /> {gps ? "Actualiser ma position" : "Me localiser"}</button>
-        {gps && <button type="button" style={button} onClick={clearLocation}>Effacer ma position</button>}
-        <a href={mapLink} target="_blank" rel="noreferrer" style={{ ...button, textDecoration: "none" }}>Ouvrir la carte <ExternalLink size={15} /></a>
-      </div>
-      {gpsMessage && <p role="status" style={{ ...muted, margin: "0 0 12px" }}>{gpsMessage}</p>}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: 13, marginBottom: 14, border: "1px solid #dbe3ed", borderRadius: 10, background: "#f8fafc" }}>
-        <div><strong style={{ color: "#172033", fontSize: 13 }}>Votre présence sur la carte africaine</strong><p style={{ ...muted, margin: "4px 0 0" }}>Votre position GPS n'est publiée que si vous l'activez. Vous pouvez arrêter le partage à tout moment.</p></div>
-        <button type="button" style={{ ...button, background: myLocationShared ? "#fff7ed" : "#1a4d8f", color: myLocationShared ? "#9a3412" : "#fff", borderColor: myLocationShared ? "#fed7aa" : "#1a4d8f" }} onClick={() => void togglePublicLocation()} disabled={locationBusy}>{locationBusy ? "Mise à jour…" : myLocationShared ? "Arrêter le partage GPS" : "Partager ma position GPS"}</button>
-      </div>
-
-      <div style={{ margin: "0 0 16px", padding: 14, border: "1px solid #dbe3ed", borderRadius: 10, background: "#f8fafc" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <div><strong style={{ color: "#172033", fontSize: 14 }}>Mesh de proximité</strong><p style={{ ...muted, margin: "4px 0 0" }}>Détecter les appareils KOUMA proches par Bluetooth, sans publier votre identité.</p></div>
-          <button type="button" style={{ ...button, background: meshState === "running" ? "#fff7ed" : "#1a4d8f", color: meshState === "running" ? "#9a3412" : "#fff", borderColor: meshState === "running" ? "#fed7aa" : "#1a4d8f" }} onClick={() => void toggleMesh()} disabled={meshBusy}>{meshBusy ? "Connexion…" : meshState === "running" ? "Arrêter la recherche" : "Activer Mesh"}</button>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}><span style={{ ...muted, background: "#eaf0f7", padding: "5px 9px", borderRadius: 20 }}>État : {meshState === "running" ? "Recherche active" : meshState === "starting" ? "Démarrage" : "Arrêté"}</span><span style={{ ...muted, background: "#eaf0f7", padding: "5px 9px", borderRadius: 20 }}>{meshPeers.length} appareil(s) détecté(s)</span></div>
-        {meshMessage && <p role="status" style={{ ...muted, margin: "8px 0 0" }}>{meshMessage}</p>}
-        {meshPeers.length > 0 && <p style={{ ...muted, margin: "8px 0 0" }}>Signal Bluetooth des appareils proches : {meshPeers.map(peer => `${peer.rssi} dBm`).join(" · ")}. La détection ne signifie pas encore qu’un échange de messages est disponible.</p>}
-      </div>
       {gps && <div style={{ margin: "0 0 12px" }}><p style={{ ...muted, margin: "0 0 8px" }}>Choisissez votre mode de déplacement. Votre position sera transmise à OpenStreetMap uniquement à l’ouverture de l’itinéraire ; KOUMA ne l’enregistre pas.</p><label style={{ display: "inline-grid", gap: 5, color: "#344054", fontSize: 12, fontWeight: 700 }}>Mode de déplacement<select value={routeMode} onChange={e => setRouteMode(e.target.value as "car" | "bike" | "foot")} style={{ minHeight: 38, padding: "7px 10px", border: "1px solid #d5deea", borderRadius: 8, background: "#fff", color: "#1a4d8f" }}><option value="car">En voiture</option><option value="bike">À vélo</option><option value="foot">À pied</option></select></label></div>}
 
       <div className="kouma-live-map">
         <iframe title="Carte OpenStreetMap des membres KOUMA en Afrique" src={mapUrl} loading="lazy" />
+        <div style={{ position: "absolute", zIndex: 6, top: 12, left: 12, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 8, width: "min(230px, calc(100% - 24px))", padding: 10, border: "1px solid rgba(203,213,225,.9)", borderRadius: 10, background: "rgba(255,255,255,.96)", boxShadow: "0 3px 12px rgba(15,23,42,.18)" }}>
+          <button type="button" style={{ ...button, width: "100%", background: myLocationShared ? "#fff7ed" : "#1a4d8f", color: myLocationShared ? "#9a3412" : "#fff", borderColor: myLocationShared ? "#fed7aa" : "#1a4d8f" }} onClick={() => void togglePublicLocation()} disabled={locationBusy}>
+            <MapPin size={16} /> {locationBusy ? "Mise à jour…" : myLocationShared ? "Arrêter le partage GPS" : "Partager ma position GPS"}
+          </button>
+          <button type="button" style={{ ...button, width: "100%", background: gps ? "#e8f1fb" : "#fff", color: "#1a4d8f", borderColor: "#1a4d8f" }} onClick={locate}>
+            <Navigation size={16} /> {gps ? "Actualiser ma position" : "Me localiser"}
+          </button>
+          <button type="button" style={{ ...button, width: "100%", background: meshState === "running" ? "#fff7ed" : "#1a4d8f", color: meshState === "running" ? "#9a3412" : "#fff", borderColor: meshState === "running" ? "#fed7aa" : "#1a4d8f" }} onClick={() => void toggleMesh()} disabled={meshBusy}>
+            <Activity size={16} /> {meshBusy ? "Connexion…" : meshState === "running" ? "Arrêter Mesh" : "Activer Mesh"}
+          </button>
+          {(gpsMessage || meshMessage) && <p role="status" style={{ ...muted, margin: 0, fontSize: 11 }}>{gpsMessage || meshMessage}</p>}
+          {meshState !== "stopped" || meshPeers.length > 0 ? <span style={{ ...muted, fontSize: 11 }}>Mesh : {meshState === "running" ? "recherche active" : "démarrage"} · {meshPeers.length} appareil(s)</span> : null}
+          {gps && <button type="button" style={{ ...button, minHeight: 32, fontSize: 11 }} onClick={clearLocation}>Effacer ma position locale</button>}
+        </div>
         {[...mapPlaces, ...memberLocations].map((place, index) => {
           const Icon = kinds.find(kind => kind.id === place.kind)?.icon || Activity;
           return <button key={place.kind + place.id} type="button" className={`kouma-map-pin pin-${place.kind} ${place.kind === "member" ? "kouma-member-gps-bubble" : ""} ${selectedPlaceId === place.id ? "is-selected" : ""}`} style={{ ...markerPosition(place), marginLeft: place.kind === "member" ? `${((index % 5) - 2) * 15}px` : undefined, marginTop: place.kind === "member" ? `${(Math.floor(index / 5) % 3 - 1) * 15}px` : undefined }} onClick={() => setSelectedPlaceId(selectedPlaceId === place.id ? null : place.id)} aria-label={`Afficher ${place.title}`} title={gps && distanceKm(gps, place) !== null ? `${place.title} · ${distanceLabel(place, distanceKm(gps, place)!)}` : `${place.title} · ${place.tag || "Position de ville"}`}>{place.kind === "member" && place.avatarUrl ? <img src={place.avatarUrl} alt="" /> : <Icon size={15} />}</button>;
