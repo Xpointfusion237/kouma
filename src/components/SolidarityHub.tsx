@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { CheckCircle2, HandHeart, Plus, RefreshCw, Send, XCircle } from "lucide-react";
+import { CheckCircle2, HandHeart, Plus, RefreshCw, Send, XCircle }, UserRound } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Post = {
@@ -32,6 +32,7 @@ type Props = { userId: string; neighborhoodId: string | null; city?: string | nu
 export default function SolidarityHub({ userId, neighborhoodId, city: profileCity }: Props) {
   const city = profileCity?.trim() || "Bouaké";
   const [posts, setPosts] = useState<Post[]>([]);
+  const [authors, setAuthors] = useState<Record<string, { name: string; username: string; avatarUrl: string | null }>>({});
   const [responses, setResponses] = useState<Response[]>([]);
   const [postType, setPostType] = useState<"request" | "offer">("request");
   const [category, setCategory] = useState("food");
@@ -63,6 +64,16 @@ export default function SolidarityHub({ userId, neighborhoodId, city: profileCit
     ]);
     if (postResult.error || responseResult.error) setError("Chargement impossible. Vérifiez les droits d'accès puis actualisez.");
     setPosts(postResult.data || []);
+    const authorIds = [...new Set((postResult.data || []).map((item: any) => item.author_id).filter(Boolean))];
+    const nextAuthors: Record<string, { name: string; username: string; avatarUrl: string | null }> = {};
+    if (authorIds.length) {
+      const { data: profiles } = await supabase.from("discoverable_profiles").select("id,display_name,username,avatar_path").in("id", authorIds);
+      const paths = [...new Set((profiles || []).map((profile: any) => profile.avatar_path).filter(Boolean))] as string[];
+      const urls: Record<string, string> = {};
+      if (paths.length) { const { data: signed } = await supabase.storage.from("kouma-avatars").createSignedUrls(paths, 3600); (signed || []).forEach((entry: any) => { if (entry.path && entry.signedUrl) urls[entry.path] = entry.signedUrl; }); }
+      (profiles || []).forEach((profile: any) => { nextAuthors[profile.id] = { name: profile.display_name || profile.username || "Membre KOUMA", username: profile.username || "", avatarUrl: profile.avatar_path ? urls[profile.avatar_path] || null : null }; });
+    }
+    setAuthors(nextAuthors);
     setResponses(responseResult.data || []);
     setLoading(false);
   }, []);
@@ -246,7 +257,7 @@ export default function SolidarityHub({ userId, neighborhoodId, city: profileCit
                   <span style={{ color: "#1a4d8f", fontSize: 10, fontWeight: 800 }}>{post.post_type === "request" ? "DEMANDE D'AIDE" : "OFFRE D'AIDE"}</span>
                   <span style={{ color: post.urgency === "urgent" ? "#a33b25" : "#687386", fontSize: 10, fontWeight: 700 }}>{post.urgency === "urgent" ? "URGENT" : post.urgency === "low" ? "FAIBLE" : "NORMAL"}</span>
                 </div>
-                <strong style={{ color: "#172033", fontSize: 14 }}>{post.title}</strong>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 7 }}>{authors[post.author_id]?.avatarUrl ? <img src={authors[post.author_id].avatarUrl!} alt="" style={{ width: 30, height: 30, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 30, height: 30, borderRadius: "50%", display: "grid", placeItems: "center", background: "#edf3fa", color: "#1a4d8f" }}><UserRound size={15} /></span>}<span style={{ fontSize: 12, color: "#475467" }}><strong style={{ display: "block", color: "#172033" }}>{authors[post.author_id]?.name || "Membre KOUMA"}</strong>{authors[post.author_id]?.username ? `@${authors[post.author_id].username}` : "Profil public non renseigné"}</span></div><strong style={{ color: "#172033", fontSize: 14 }}>{post.title}</strong>
                 <p style={{ margin: 0, color: "#475467", fontSize: 12, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{post.description}</p>
                 <small style={muted}>{categoryLabel(post.category)} · {post.city} · {post.visibility === "neighborhood" ? "Quartier" : "Ville"}{post.needed_by ? " · Avant le " + new Date(post.needed_by + "T00:00:00").toLocaleDateString("fr-FR") : ""}</small>
                 {canRespond && <button type="button" onClick={() => { setTarget(post); setResponseMessage(""); setResponseType("offer_help"); }} style={primary}><Send size={14} /> Répondre</button>}
