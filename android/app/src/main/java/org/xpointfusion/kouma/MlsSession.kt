@@ -1,6 +1,7 @@
 package org.xpointfusion.kouma
 
 import java.io.File
+import java.security.MessageDigest
 import org.xpointfusion.kouma.security.AndroidDataKeyVault
 
 /**
@@ -121,7 +122,13 @@ class MlsSession private constructor(
         fun create(identity: String, privateDirectory: File): MlsSession {
             require(identity.isNotBlank()) { "L'identité KOUMA est obligatoire." }
             require(privateDirectory.isDirectory) { "Le répertoire privé KOUMA est invalide." }
-            val database = File(privateDirectory, "kouma-mls.sqlite")
+            // Une base distincte par identité KOUMA évite qu'un changement de compte
+            // ne réutilise l'état MLS d'un autre utilisateur sur le même téléphone.
+            // Le nom de fichier ne révèle jamais l'identifiant d'origine.
+            val fingerprint = MessageDigest.getInstance("SHA-256")
+                .digest(identity.toByteArray(Charsets.UTF_8))
+                .joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
+            val database = File(privateDirectory, "kouma-mls-$fingerprint.sqlite")
             val handle = AndroidDataKeyVault(privateDirectory).withDataKey { key ->
                 MlsNative.nativeCreate(identity, database.absolutePath, key)
             }
