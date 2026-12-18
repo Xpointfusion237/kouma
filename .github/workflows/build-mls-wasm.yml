@@ -1,0 +1,81 @@
+name: Build and verify KOUMA MLS WebAssembly
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native/mls/Cargo.toml"
+      - "native/mls/src/**"
+      - "scripts/verify-mls-wasm.mjs"
+      - ".github/workflows/build-mls-wasm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kouma-mls-wasm-main
+  cancel-in-progress: false
+
+jobs:
+  build-wasm:
+    name: Compiler et tester le moteur MLS navigateur
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer Rust et la cible WebAssembly
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Déterminer la version exacte de wasm-bindgen
+        id: wasm-version
+        shell: bash
+        run: |
+          set -eu
+          VERSION="$(cargo tree --manifest-path native/mls/Cargo.toml --target wasm32-unknown-unknown -i wasm-bindgen | sed -n '1s/^wasm-bindgen v//p')"
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version wasm-bindgen retenue : $VERSION"
+
+      - name: Installer le générateur JavaScript WASM compatible
+        run: cargo install wasm-bindgen-cli --version "${{ steps.wasm-version.outputs.version }}" --locked --force
+
+      - name: Compiler le moteur MLS pour WebAssembly
+        run: cargo build --manifest-path native/mls/Cargo.toml --target wasm32-unknown-unknown --release
+
+      - name: Générer les modules JavaScript et WebAssembly
+        run: |
+          set -eu
+          mkdir -p public/wasm
+          wasm-bindgen --target web --out-dir public/wasm --out-name kouma_mls target/wasm32-unknown-unknown/release/kouma_mls.wasm
+          test -s public/wasm/kouma_mls.js
+          test -s public/wasm/kouma_mls_bg.wasm
+          node --check public/wasm/kouma_mls.js
+
+      - name: Tester un échange MLS après sauvegarde et restauration
+        run: node scripts/verify-mls-wasm.mjs
+
+      - name: Publier les artefacts WASM dans le dépôt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/wasm/kouma_mls.js public/wasm/kouma_mls_bg.wasm
+          if git diff --cached --quiet; then
+            echo "Les artefacts WASM sont déjà à jour."
+            exit 0
+          fi
+          git commit -m "Générer les artefacts WebAssembly du moteur MLS"
+          git push origin HEAD:main
