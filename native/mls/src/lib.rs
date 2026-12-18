@@ -189,12 +189,16 @@ impl MlsEngine<android_storage::AndroidMlsProvider> {
     }
 }
 
- // API JavaScript exposée uniquement sur la cible WebAssembly navigateur.
+// API JavaScript exposée uniquement sur la cible WebAssembly navigateur.
 #[cfg(target_arch = "wasm32")]
 mod wasm {
     use super::MlsEngine;
     use wasm_bindgen::prelude::*;
 
+    /// Moteur MLS navigateur temporaire en mémoire.
+    ///
+    /// Cette API ne doit pas être utilisée en production tant qu'un fournisseur
+    /// de stockage persistant et chiffré n'est pas raccordé.
     #[wasm_bindgen]
     pub struct WasmMlsEngine {
         inner: MlsEngine,
@@ -202,7 +206,7 @@ mod wasm {
 
     #[wasm_bindgen]
     impl WasmMlsEngine {
-        /// Initialise une identité MLS locale pour cet appareil.
+        /// Initialise une identité MLS locale pour cette session navigateur.
         #[wasm_bindgen(constructor)]
         pub fn new(identity: String) -> Result<WasmMlsEngine, JsValue> {
             let inner = MlsEngine::new(identity.as_bytes())
@@ -212,8 +216,44 @@ mod wasm {
 
         /// Retourne uniquement le KeyPackage public signé (format TLS MLS).
         pub fn create_key_package(&self) -> Result<Vec<u8>, JsValue> {
-            self.inner
-                .create_key_package()
+            self.inner.create_key_package()
+                .map_err(|error| JsValue::from_str(&error))
+        }
+
+        /// Crée un groupe MLS et retourne son identifiant public.
+        pub fn create_group(&mut self) -> Result<Vec<u8>, JsValue> {
+            self.inner.create_group()
+                .map_err(|error| JsValue::from_str(&error))
+        }
+
+        /// Recharge un groupe de cette session mémoire.
+        /// La restauration après rechargement de page n'est pas disponible.
+        pub fn load_group(&mut self, group_id: &[u8]) -> Result<(), JsValue> {
+            self.inner.load_group(group_id)
+                .map_err(|error| JsValue::from_str(&error))
+        }
+
+        /// Ajoute un membre. Retourne le paquet KMG1 contenant Commit + Welcome.
+        pub fn add_member(&mut self, key_package: &[u8]) -> Result<Vec<u8>, JsValue> {
+            self.inner.add_member(key_package)
+                .map_err(|error| JsValue::from_str(&error))
+        }
+
+        /// Rejoint un groupe à partir du Welcome destiné à cet appareil.
+        pub fn join_group(&mut self, welcome: &[u8]) -> Result<Vec<u8>, JsValue> {
+            self.inner.join_group_from_welcome(welcome)
+                .map_err(|error| JsValue::from_str(&error))
+        }
+
+        /// Chiffre un message applicatif avec MLS.
+        pub fn encrypt_message(&mut self, plaintext: &[u8]) -> Result<Vec<u8>, JsValue> {
+            self.inner.encrypt_group_message(plaintext)
+                .map_err(|error| JsValue::from_str(&error))
+        }
+
+        /// Traite un message MLS reçu ; null signifie Commit/Proposal sans texte.
+        pub fn process_message(&mut self, message: &[u8]) -> Result<Option<Vec<u8>>, JsValue> {
+            self.inner.process_group_message(message)
                 .map_err(|error| JsValue::from_str(&error))
         }
 
@@ -223,7 +263,6 @@ mod wasm {
         }
     }
 }
-
 
 #[cfg(target_os = "android")]
 mod android_storage;
