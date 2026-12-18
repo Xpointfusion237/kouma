@@ -52,8 +52,8 @@ La présence de ces tables et de politiques RLS ne prouve pas que le protocole M
 ## Étapes d'intégration
 
 1. Créer le crate Rust commun et verrouiller les versions de dépendances. **Fait.**
-2. Exposer une API étroite au navigateur via wasm-bindgen et à Android via une interface native. **Binding WASM initial limité à la création de KeyPackages ; API Android initiale de groupes/messages ajoutée dans le code, validation CI en attente.**
-3. Implémenter l'enregistrement d'appareil, la création/reprise de groupe, l'ajout d'un membre, l'envoi et la réception MLS. **API Rust/JNI/Kotlin initiale ajoutée ; test Rust via cette API et test instrumenté Android à deux identités ajoutés, validation CI en attente. L'enregistrement d'appareil et le raccordement Supabase restent à faire.**
+2. Exposer une API étroite au navigateur via wasm-bindgen et à Android via une interface native. **Binding WASM étendu au cycle de groupe et de messages (création/reprise, ajout, Welcome, chiffrement, traitement). Il utilise encore un fournisseur mémoire : aucune persistance navigateur, activation ou utilisation en production n'est autorisée. API Android initiale ajoutée dans le code, validation instrumentée en cours.**
+3. Implémenter l'enregistrement d'appareil, la création/reprise de groupe, l'ajout d'un membre, l'envoi et la réception MLS. **API Rust/JNI/Kotlin et API WASM de cycle MLS initiales ajoutées ; test Rust de l'échange chiffré réussi. Le test instrumenté Android à deux identités est ajouté, mais l'exécution sur émulateur a rencontré une panne ADB et est relancée. L'enregistrement d'appareil et le raccordement Supabase restent à faire.**
 4. Persister l'état MLS localement de manière chiffrée et résistante aux interruptions. **Fournisseur Android SQLite + codec AEAD raccordés dans le code ; tests CI et appareil réel encore à valider. Le moteur WebAssembly reste en mémoire.**
 5. Raccorder les enveloppes chiffrées aux tables Supabase sans jamais y envoyer le texte clair. **Schéma Supabase déjà présent et vérifié : appareils, KeyPackages publics, conversations, membres, enveloppes chiffrées, accusés de réception, réactions et file de synchronisation. Les fonctions de création de conversation, de consommation atomique des KeyPackages et de révocation d'appareil existent avec RLS. Le raccordement applicatif de bout en bout reste à faire.**
 6. Ajouter tests de vecteurs, multi-appareils, retrait de membre, restauration, redémarrage et tests sur Android réel. **À faire.**
@@ -74,6 +74,7 @@ La présence de ces tables et de politiques RLS ne prouve pas que le protocole M
 - Crate Rust `native/mls` présent.
 - OpenMLS 0.9.2 et ciphersuite KOUMA fixés.
 - Création d'un KeyPackage public testée.
+- API WASM expose désormais le cycle MLS en mémoire : création de groupe, invitation Commit/Welcome, adhésion, chiffrement et traitement des messages ; la persistance navigateur n'est pas implémentée.
 - Échange de message chiffré entre deux membres indépendants testé avec succès.
 - CI GitHub : compilation web/TypeScript, tests Rust et compilation WebAssembly réussis.
 - Le moteur Android utilise `MlsEngine::new_android` et `AndroidMlsProvider`; le moteur mémoire `MlsEngine::new` reste réservé au WebAssembly et aux tests.
