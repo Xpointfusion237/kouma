@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,7 +112,10 @@ class MlsSessionPersistenceTest {
         assertFalse(String(encrypted, StandardCharsets.ISO_8859_1).contains("KOUMA stockage MLS persistant"))
         second.close()
 
-        val database = File(directory, "kouma-mls.sqlite")
+        val fingerprint = MessageDigest.getInstance("SHA-256")
+            .digest(identity.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
+        val database = File(directory, "kouma-mls-$fingerprint.sqlite")
         assertTrue(database.isFile && database.length() > 0)
         val databaseText = String(database.readBytes(), StandardCharsets.ISO_8859_1)
         assertFalse(databaseText.contains(identity))
