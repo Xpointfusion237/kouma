@@ -97,17 +97,40 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
-      - name: Exécuter les tests MLS sur un émulateur Android 11 stable
+      - name: Exécuter les tests MLS sur un émulateur Android 15 stable
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 35
           arch: x86_64
           target: google_apis
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save -memory 3072 -cores 2
-          script: adb logcat -c && gradle -p android --no-daemon --stacktrace :app:connectedDebugAndroidTest
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-snapshot-save -memory 4096 -cores 2
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            for attempt in $(seq 1 60); do
+              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
+              input_service="$(adb shell service check input 2>/dev/null || true)"
+              settings_service="$(adb shell service check settings 2>/dev/null || true)"
+              if [ "$booted" = "1" ] && echo "$input_service" | grep -q "found" && echo "$settings_service" | grep -q "found"; then
+                break
+              fi
+              if [ "$attempt" -eq 60 ]; then
+                echo "Émulateur Android démarré mais services système indisponibles."
+                echo "boot_completed=$booted"
+                echo "input=$input_service"
+                echo "settings=$settings_service"
+                exit 1
+              fi
+              sleep 5
+            done
+            adb logcat -c
+            if ! gradle -p android --no-daemon --stacktrace :app:connectedDebugAndroidTest; then
+              adb logcat -d > android-emulator-logcat.txt 2>/dev/null || true
+              exit 1
+            fi
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
       - name: Archiver les journaux Android en cas d’échec
