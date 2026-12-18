@@ -21,6 +21,8 @@ jobs:
   build-wasm:
     name: Compiler et tester le moteur MLS navigateur
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
