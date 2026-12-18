@@ -45,8 +45,13 @@ internal class AndroidDataKeyVault(private val privateDirectory: File) {
             // AtomicFile peut conserver .bak après une interruption : readFully restaure ce backup.
             return unwrap(wrappedKeyFile.readFully())
         }
-        if (File(privateDirectory, "kouma-mls.sqlite").exists()) {
-            throw IOException("La base MLS existe mais l'enveloppe de sa clé manque ; ouverture refusée.")
+        val hasExistingDatabase = privateDirectory.listFiles()?.any { file ->
+            file.isFile &&
+                ((file.name == "kouma-mls.sqlite") ||
+                    (file.name.startsWith("kouma-mls-") && file.name.endsWith(".sqlite")))
+        } == true
+        if (hasExistingDatabase) {
+            throw IOException("Une base MLS existe mais l'enveloppe de sa clé manque ; ouverture refusée.")
         }
 
         val dataKey = ByteArray(32)
