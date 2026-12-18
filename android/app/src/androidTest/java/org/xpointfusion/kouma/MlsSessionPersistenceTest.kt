@@ -52,6 +52,40 @@ class MlsSessionPersistenceTest {
     }
 
     @Test
+    fun twoIdentitiesKeepIndependentMlsDatabasesInOnePrivateDirectory() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(context.noBackupFilesDir, "mls-multi-account-test").apply {
+            deleteRecursively()
+            check(mkdirs())
+        }
+
+        val alice = MlsSession.create("kouma-multi-account-alice", directory)
+        val bob = MlsSession.create("kouma-multi-account-bob", directory)
+        val aliceSigner = alice.signerPublicKey()
+        val bobSigner = bob.signerPublicKey()
+        assertFalse(aliceSigner.contentEquals(bobSigner))
+        val aliceGroup = alice.createGroup()
+        val bobGroup = bob.createGroup()
+        alice.close()
+        bob.close()
+
+        val databases = directory.listFiles()?.filter {
+            it.isFile && it.name.startsWith("kouma-mls-") && it.name.endsWith(".sqlite")
+        }.orEmpty()
+        assertEquals(2, databases.size)
+
+        val aliceRestored = MlsSession.create("kouma-multi-account-alice", directory)
+        val bobRestored = MlsSession.create("kouma-multi-account-bob", directory)
+        aliceRestored.loadGroup(aliceGroup)
+        bobRestored.loadGroup(bobGroup)
+        assertTrue(aliceRestored.createPublicKeyPackage().isNotEmpty())
+        assertTrue(bobRestored.createPublicKeyPackage().isNotEmpty())
+        aliceRestored.close()
+        bobRestored.close()
+        directory.deleteRecursively()
+    }
+
+    @Test
     fun signingIdentitySurvivesEngineCloseAndReopen() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(context.noBackupFilesDir, "mls-session-persistence-test").apply {
