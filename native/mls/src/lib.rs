@@ -11,6 +11,8 @@ use openmls::{
 };
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_rust_crypto::OpenMlsRustCrypto;
+#[cfg(target_arch = "wasm32")]
+use openmls_rust_crypto::{MemoryStorage, RustCrypto};
 use openmls::prelude::OpenMlsProvider;
 use tls_codec::{Deserialize, Serialize};
 
@@ -189,10 +191,136 @@ impl MlsEngine<android_storage::AndroidMlsProvider> {
     }
 }
 
+// Fournisseur navigateur : même stockage OpenMLS standard, avec points de contrôle
+// exportables. Le Worker doit chiffrer chaque snapshot avant toute écriture OPFS.
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+struct WasmPersistentProvider {
+    crypto: RustCrypto,
+    storage: MemoryStorage,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl OpenMlsProvider for WasmPersistentProvider {
+    type CryptoProvider = RustCrypto;
+    type RandProvider = RustCrypto;
+    type StorageProvider = MemoryStorage;
+
+    fn storage(&self) -> &Self::StorageProvider { &self.storage }
+    fn crypto(&self) -> &Self::CryptoProvider { &self.crypto }
+    fn rand(&self) -> &Self::RandProvider { &self.crypto }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl MlsEngine<WasmPersistentProvider> {
+    const SNAPSHOT_MAGIC: &'static [u8; 8] = b"KMLSDB01";
+    const MAX_SNAPSHOT_BYTES: usize = 32 * 1024 * 1024;
+    const MAX_SNAPSHOT_ENTRIES: usize = 100_000;
+
+    /// Ouvre une session navigateur neuve ou restaure un snapshot MLS authentifié
+    /// par le Worker. Les octets reçus doivent avoir été déchiffrés par le Worker.
+    fn new_wasm(identity: &[u8], snapshot: Option<&[u8]>) -> Result<Self, String> {
+        if identity.is_empty() || identity.len() > MAX_IDENTITY_BYTES {
+            return Err("L'identité doit contenir entre 1 et 256 octets".to_owned());
+        }
+        let provider = WasmPersistentProvider::default();
+        let signer = if let Some(bytes) = snapshot {
+            let public_key = Self::restore_snapshot_map(provider.storage(), bytes)?;
+            SignatureKeyPair::read(provider.storage(), &public_key, SignatureScheme::ED25519)
+                .ok_or_else(|| "La clé de signature MLS est absente du snapshot ; restauration refusée".to_owned())?
+        } else {
+            let signer = SignatureKeyPair::new(SignatureScheme::ED25519)
+                .map_err(|error| format!("Génération de la clé MLS impossible: {error}"))?;
+            signer.store(provider.storage())
+                .map_err(|error| format!("Stockage de la clé MLS impossible: {error}"))?;
+            signer
+        };
+        Self::with_signer(identity, provider, signer)
+    }
+
+    fn restore_snapshot_map(storage: &MemoryStorage, bytes: &[u8]) -> Result<Vec<u8>, String> {
+        use std::collections::HashMap;
+        if bytes.len() > Self::MAX_SNAPSHOT_BYTES || bytes.len() < 8 + 2 + 4 {
+            return Err("Taille de snapshot MLS invalide".to_owned());
+        }
+        let mut cursor = 0usize;
+        let take = |cursor: &mut usize, count: usize| -> Result<&[u8], String> {
+            let end = cursor.checked_add(count).ok_or_else(|| "Snapshot MLS trop volumineux".to_owned())?;
+            if end > bytes.len() { return Err("Snapshot MLS tronqué".to_owned()); }
+            let slice = &bytes[*cursor..end];
+            *cursor = end;
+            Ok(slice)
+        };
+        if take(&mut cursor, 8)? != Self::SNAPSHOT_MAGIC {
+            return Err("Version de snapshot MLS inconnue".to_owned());
+        }
+        let public_len = u16::from_be_bytes(take(&mut cursor, 2)?.try_into().unwrap()) as usize;
+        if public_len == 0 || public_len > 256 {
+            return Err("Référence de clé publique MLS invalide".to_owned());
+        }
+        let public_key = take(&mut cursor, public_len)?.to_vec();
+        let count = u32::from_be_bytes(take(&mut cursor, 4)?.try_into().unwrap()) as usize;
+        if count > Self::MAX_SNAPSHOT_ENTRIES {
+            return Err("Trop d'entrées dans le snapshot MLS".to_owned());
+        }
+        let mut values = HashMap::with_capacity(count);
+        for _ in 0..count {
+            let key_len = u32::from_be_bytes(take(&mut cursor, 4)?.try_into().unwrap()) as usize;
+            let value_len = u32::from_be_bytes(take(&mut cursor, 4)?.try_into().unwrap()) as usize;
+            if key_len == 0 || key_len > 1024 * 1024 || value_len > 16 * 1024 * 1024 {
+                return Err("Entrée du snapshot MLS hors limites".to_owned());
+            }
+            let key = take(&mut cursor, key_len)?.to_vec();
+            let value = take(&mut cursor, value_len)?.to_vec();
+            if values.insert(key, value).is_some() {
+                return Err("Clé dupliquée dans le snapshot MLS".to_owned());
+            }
+        }
+        if cursor != bytes.len() {
+            return Err("Données supplémentaires dans le snapshot MLS".to_owned());
+        }
+        *storage.values.write().map_err(|_| "Verrou du stockage MLS indisponible".to_owned())? = values;
+        Ok(public_key)
+    }
+
+    /// Sérialise l'état OpenMLS complet en mémoire. Le résultat contient des secrets :
+    /// le code appelant doit le chiffrer immédiatement avec WebCrypto AES-GCM.
+    fn export_snapshot(&self) -> Result<Vec<u8>, String> {
+        let values = self.provider.storage.values.read()
+            .map_err(|_| "Lecture du stockage MLS impossible".to_owned())?;
+        if values.len() > Self::MAX_SNAPSHOT_ENTRIES {
+            return Err("Trop d'entrées dans le stockage MLS".to_owned());
+        }
+        let public_key = self.signer.public();
+        let public_len: u16 = public_key.len().try_into()
+            .map_err(|_| "Clé publique MLS trop volumineuse".to_owned())?;
+        let mut entries: Vec<_> = values.iter().collect();
+        entries.sort_unstable_by(|a, b| a.0.cmp(b.0));
+        let estimated = 8usize + 2 + public_key.len() + 4 + entries.iter().map(|(k,v)| 8 + k.len() + v.len()).sum::<usize>();
+        if estimated > Self::MAX_SNAPSHOT_BYTES {
+            return Err("Snapshot MLS supérieur à 32 Mio".to_owned());
+        }
+        let mut output = Vec::with_capacity(estimated);
+        output.extend_from_slice(Self::SNAPSHOT_MAGIC);
+        output.extend_from_slice(&public_len.to_be_bytes());
+        output.extend_from_slice(public_key);
+        output.extend_from_slice(&(entries.len() as u32).to_be_bytes());
+        for (key, value) in entries {
+            let key_len: u32 = key.len().try_into().map_err(|_| "Clé de stockage MLS trop longue".to_owned())?;
+            let value_len: u32 = value.len().try_into().map_err(|_| "Valeur de stockage MLS trop longue".to_owned())?;
+            output.extend_from_slice(&key_len.to_be_bytes());
+            output.extend_from_slice(&value_len.to_be_bytes());
+            output.extend_from_slice(key);
+            output.extend_from_slice(value);
+        }
+        Ok(output)
+    }
+}
+
 // API JavaScript exposée uniquement sur la cible WebAssembly navigateur.
 #[cfg(target_arch = "wasm32")]
 mod wasm {
-    use super::MlsEngine;
+    use super::{MlsEngine, WasmPersistentProvider};
     use wasm_bindgen::prelude::*;
 
     /// Moteur MLS navigateur temporaire en mémoire.
@@ -201,7 +329,7 @@ mod wasm {
     /// de stockage persistant et chiffré n'est pas raccordé.
     #[wasm_bindgen]
     pub struct WasmMlsEngine {
-        inner: MlsEngine,
+        inner: MlsEngine<WasmPersistentProvider>,
     }
 
     #[wasm_bindgen]
@@ -209,9 +337,21 @@ mod wasm {
         /// Initialise une identité MLS locale pour cette session navigateur.
         #[wasm_bindgen(constructor)]
         pub fn new(identity: String) -> Result<WasmMlsEngine, JsValue> {
-            let inner = MlsEngine::new(identity.as_bytes())
+            let inner = MlsEngine::<WasmPersistentProvider>::new_wasm(identity.as_bytes(), None)
                 .map_err(|error| JsValue::from_str(&error))?;
             Ok(Self { inner })
+        }
+
+        /// Restaure une session depuis un snapshot déchiffré par le Worker.
+        pub fn restore(identity: String, snapshot: &[u8]) -> Result<WasmMlsEngine, JsValue> {
+            let inner = MlsEngine::<WasmPersistentProvider>::new_wasm(identity.as_bytes(), Some(snapshot))
+                .map_err(|error| JsValue::from_str(&error))?;
+            Ok(Self { inner })
+        }
+
+        /// Exporte un snapshot sensible ; le Worker doit le chiffrer avant stockage.
+        pub fn export_snapshot(&self) -> Result<Vec<u8>, JsValue> {
+            self.inner.export_snapshot().map_err(|error| JsValue::from_str(&error))
         }
 
         /// Retourne uniquement le KeyPackage public signé (format TLS MLS).
