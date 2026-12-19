@@ -27,6 +27,12 @@ interface MlsWorkerResponse {
   error?: string;
 }
 
+type MlsWorkerCommand = MlsWorkerRequest extends infer T
+  ? T extends { id: number }
+    ? Omit<T, "id">
+    : never
+  : never;
+
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -74,7 +80,7 @@ export class MlsWorkerClient {
     this.pending.clear();
   }
 
-  private request<T>(message: Omit<MlsWorkerRequest, "id">): Promise<T> {
+  private request<T>(message: MlsWorkerCommand): Promise<T> {
     if (this.disposed) {
       return Promise.reject(new Error("Le client MLS est fermé."));
     }
